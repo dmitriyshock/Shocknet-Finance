@@ -72,3 +72,4 @@ app-marketplaces/screenshots/store/*
 *.db
 *.db-*
 *.snfb
+!assets/sql/samples/v*_sample.db

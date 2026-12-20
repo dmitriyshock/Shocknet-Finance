@@ -1,3 +1,4 @@
+import 'package:monekin/core/database/utils/minor_units.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monekin/core/database/services/account/account_service.dart';
 import 'package:monekin/core/models/account/account.dart';
@@ -57,7 +58,13 @@ class _BalanceCorrectionModalState extends State<BalanceCorrectionModal> {
     final currentBalance = await _getCurrentBalance();
 
     final newIniValue = widget.account.iniValue + (newBalance - currentBalance);
-    final updatedAccount = widget.account.copyWith(iniValue: newIniValue);
+    final updatedAccount = widget.account.copyWith(
+      iniValue: newIniValue,
+      iniValueMinor: MinorUnits.fromMajor(
+        newIniValue,
+        widget.account.iniValueScale,
+      ),
+    );
 
     await AccountService.instance.updateAccount(updatedAccount);
 

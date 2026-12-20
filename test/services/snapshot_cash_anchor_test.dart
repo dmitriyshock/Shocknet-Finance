@@ -38,7 +38,7 @@ void main() {
     return db
         .into(db.accounts)
         .insert(
-          AccountInDB(
+          accountRow(
             id: id,
             name: 'Account $id',
             iniValue: iniValue,
@@ -62,7 +62,7 @@ void main() {
     return db
         .into(db.accountSnapshots)
         .insert(
-          AccountSnapshotInDB(
+          accountSnapshotRow(
             id: id,
             accountID: accountId,
             date: date,
@@ -85,7 +85,7 @@ void main() {
     return db
         .into(db.transactions)
         .insert(
-          TransactionInDB(
+          transactionRow(
             id: id,
             date: date,
             accountID: accountId,

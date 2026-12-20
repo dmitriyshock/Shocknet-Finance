@@ -18,6 +18,10 @@ class Goal extends GoalInDB
   final TransactionFilterSetInDB _dbTrFilters;
 
   Goal({
+    int? amountMinor,
+    int? amountScale,
+    int? initialAmountMinor,
+    int? initialAmountScale,
     required super.id,
     required super.name,
     required super.amount,
@@ -27,7 +31,16 @@ class Goal extends GoalInDB
     required super.type,
     required TransactionFilterSetInDB trFilters,
   }) : _dbTrFilters = trFilters,
-       super(filterID: trFilters.id);
+       super(
+         amountMinor:
+             amountMinor ?? MinorUnits.fromMajor(amount, MinorUnits.scale(2)),
+         amountScale: amountScale ?? MinorUnits.scale(2),
+         initialAmountMinor:
+             initialAmountMinor ??
+             MinorUnits.fromMajor(initialAmount, MinorUnits.scale(2)),
+         initialAmountScale: initialAmountScale ?? MinorUnits.scale(2),
+         filterID: trFilters.id,
+       );
 
   @override
   double get targetAmount => amount;

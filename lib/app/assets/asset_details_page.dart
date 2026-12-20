@@ -147,7 +147,7 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
 
     return [
       if (purchaseValue != null)
-        AssetValuationInDB(
+        assetValuationRow(
           id: 'INITIAL_VALUE',
           date: widget.asset.creationDate,
           value: purchaseValue,
@@ -607,9 +607,8 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
               bool emphasized = false,
             }) {
               final valueStyle = emphasized
-                  ? Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    )
+                  ? Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold)
                   : Theme.of(context).textTheme.bodyMedium;
 
               return Expanded(
@@ -685,9 +684,8 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
                   row(
                     t.assets.details.net_worth,
                     netWorth,
-                    style: Theme.of(context).textTheme.titleMedium!.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium!
+                        .copyWith(fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -1119,7 +1117,7 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
     setState(() {
       _hoveredValuation = point == null
           ? null
-          : AssetValuationInDB(
+          : assetValuationRow(
               id: 'HOVERED_VALUE',
               date: point.date,
               value: point.valuation,
@@ -1269,10 +1267,8 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
             ),
             child: Text(
               t.assets.details.acquisition_transaction_badge,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: color, fontWeight: FontWeight.bold),
             ),
           ),
         ),
@@ -1340,9 +1336,8 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
                 LabelValueInfoListItem(
                   label: t.assets.form.acquisition_date,
                   value: Text(
-                    getMMMdDateFormatBasedOnYear(
-                      resolvedAsset.creationDate,
-                    ).text,
+                    getMMMdDateFormatBasedOnYear(resolvedAsset.creationDate)
+                        .text,
                   ),
                 ),
                 if (resolvedAsset.description != null &&

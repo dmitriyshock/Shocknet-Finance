@@ -17,7 +17,7 @@ class BudgetServive {
       await db
           .into(db.budgets)
           .insert(
-            BudgetInDB(
+            budgetRow(
               id: budget.id,
               name: budget.name,
               limitAmount: budget.limitAmount,

@@ -16,7 +16,7 @@ void main() {
       isHidden: false,
       type: TransactionType.expense,
       status: TransactionStatus.unreconciled,
-      account: AccountInDB(
+      account: accountRow(
         id: 'account',
         name: 'Cash',
         iniValue: 0,
@@ -65,7 +65,7 @@ void main() {
       value: value,
       isHidden: false,
       type: TransactionType.investment,
-      account: AccountInDB(
+      account: accountRow(
         id: 'account',
         name: 'Broker',
         iniValue: 0,

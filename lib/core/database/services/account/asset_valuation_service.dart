@@ -165,9 +165,8 @@ class AssetValuationService {
           )
           .toList();
 
-      return CombineLatestStream.list(
-        streams,
-      ).map((values) => values.fold(0.0, (sum, value) => sum + value));
+      return CombineLatestStream.list(streams)
+          .map((values) => values.fold(0.0, (sum, value) => sum + value));
     });
   }
 
@@ -205,9 +204,8 @@ class AssetValuationService {
     AssetInDB asset,
   ) {
     return transaction.assetID == asset.id &&
-        !DateUtils.dateOnly(
-          transaction.date,
-        ).isAfter(DateUtils.dateOnly(asset.creationDate));
+        !DateUtils.dateOnly(transaction.date)
+            .isAfter(DateUtils.dateOnly(asset.creationDate));
   }
 
   static bool statusAffectsValuation(TransactionInDB t) {
@@ -288,7 +286,7 @@ class AssetValuationService {
     final newVal = base + delta;
 
     await insertOrUpdateValuation(
-      AssetValuationInDB(
+      assetValuationRow(
         id: generateUUID(),
         assetId: assetId,
         date: date,
@@ -324,7 +322,13 @@ class AssetValuationService {
     await Future.wait(
       toShift.map(
         (valuation) => insertOrUpdateValuation(
-          valuation.copyWith(value: valuation.value + delta),
+          valuation.copyWith(
+            value: valuation.value + delta,
+            valueMinor: MinorUnits.fromMajor(
+              valuation.value + delta,
+              valuation.valueScale,
+            ),
+          ),
         ),
       ),
     );

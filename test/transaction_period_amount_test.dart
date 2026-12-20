@@ -18,7 +18,7 @@ void main() {
     type: 0,
   );
 
-  AccountInDB account(String id) => AccountInDB(
+  AccountInDB account(String id) => accountRow(
     id: id,
     name: 'Account $id',
     iniValue: 0,

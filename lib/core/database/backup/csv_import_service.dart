@@ -144,7 +144,7 @@ class CsvImportService {
       if (known != null) return known;
       if (defaults.account != null) return defaults.account!;
 
-      final created = AccountInDB(
+      final created = accountRow(
         id: generateUUID(),
         name: name,
         iniValue: 0,
@@ -212,7 +212,7 @@ class CsvImportService {
       final id = generateUUID();
 
       toInsert.add(
-        TransactionInDB(
+        transactionRow(
           id: id,
           date: tr.date,
           type: tr.type,

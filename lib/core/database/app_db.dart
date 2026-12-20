@@ -33,10 +33,18 @@ import 'package:monekin/core/utils/logger.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'utils/minor_units.dart';
+export 'utils/minor_units.dart';
+
 part 'app_db.g.dart';
+part 'utils/money_rows.dart';
 
 @DriftDatabase(
-  include: {'sql/initial/tables.drift', 'sql/queries/select-full-data.drift'},
+  include: {
+    'sql/initial/tables.drift',
+    'sql/initial/shocknight.drift',
+    'sql/queries/select-full-data.drift',
+  },
 )
 class AppDB extends _$AppDB {
   AppDB._({
@@ -147,9 +155,8 @@ class AppDB extends _$AppDB {
           // Verify the FK-off table rebuilds left no dangling references.
           // Running this inside the transaction means a violation rolls the
           // whole version back instead of committing a corrupt schema.
-          final fkViolations = await customSelect(
-            'PRAGMA foreign_key_check',
-          ).get();
+          final fkViolations = await customSelect('PRAGMA foreign_key_check')
+              .get();
 
           if (fkViolations.isNotEmpty) {
             throw StateError(
@@ -192,7 +199,7 @@ class AppDB extends _$AppDB {
   }
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration {
@@ -308,6 +315,10 @@ LazyDatabase openConnection(String dbName, {bool logStatements = false}) {
     return NativeDatabase.createBackgroundConnection(
       file,
       logStatements: logStatements,
+      setup: (database) {
+        database.execute('PRAGMA busy_timeout = 15000');
+        database.execute('PRAGMA trusted_schema = OFF');
+      },
     );
   });
 }

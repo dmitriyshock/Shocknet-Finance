@@ -118,7 +118,7 @@ void main() {
     'imports nothing for a transfer that the default account empties',
     () async {
       final account = Account.fromDB(
-        AccountInDB(
+        accountRow(
           id: 'default',
           name: 'Default',
           iniValue: 0,

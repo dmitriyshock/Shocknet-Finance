@@ -17,7 +17,7 @@ class GoalService {
       await db
           .into(db.goals)
           .insert(
-            GoalInDB(
+            goalRow(
               id: goal.id,
               name: goal.name,
               amount: goal.amount,

@@ -52,7 +52,7 @@ double demoAmount(double amount) {
 
 /// A getter so the accounts use the current preferred currency on every seed.
 List<AccountInDB> get _accountsToCreate => [
-  AccountInDB(
+  accountRow(
     id: _cashAccountID,
     name: 'Cash',
     displayOrder: 1,
@@ -64,7 +64,7 @@ List<AccountInDB> get _accountsToCreate => [
     date: DateTime(2023),
     iconId: 'wallet',
   ),
-  AccountInDB(
+  accountRow(
     id: _bankAccountID,
     name: 'My Bank',
     displayOrder: 2,
@@ -76,7 +76,7 @@ List<AccountInDB> get _accountsToCreate => [
     date: DateTime(2023),
     iconId: 'account_balance',
   ),
-  AccountInDB(
+  accountRow(
     id: _brokerAccountID,
     name: 'Broker',
     displayOrder: 3,
@@ -114,7 +114,7 @@ final List<BudgetInDB> _budgetsToCreate = [
     ('Leisure', 120.0, '4'),
     ('Shopping', 200.0, '3'),
   ])
-    BudgetInDB(
+    budgetRow(
       id: 'budget_$categoryId',
       name: name,
       limitAmount: limit,
@@ -135,7 +135,7 @@ List<TransactionInDB> _recurrentTransactionsToCreate() {
     Periodicity period = Periodicity.month,
     String accountId = _bankAccountID,
   }) {
-    return TransactionInDB(
+    return transactionRow(
       id: generateUUID(),
       date: DateTime(
         today.year,
@@ -230,7 +230,7 @@ List<(TransactionInDB, String?)> _recentTransactionsToCreate() {
       date = now.subtract(Duration(minutes: recent.length));
 
     recent.add((
-      TransactionInDB(
+      transactionRow(
         id: generateUUID(),
         date: date,
         accountID: accountId,
@@ -390,7 +390,7 @@ List<SecurityPriceInDB> _securityPricesToCreate() => [
 ];
 
 List<AssetInDB> _assetsToCreate() => [
-  AssetInDB(
+  assetRow(
     id: 'asset_apartment',
     name: 'Apartment',
     currencyId: _prefCurrencyCode,
@@ -398,7 +398,7 @@ List<AssetInDB> _assetsToCreate() => [
     creationDate: _monthsAgo(30),
     assetType: AssetType.realEstate,
   ),
-  AssetInDB(
+  assetRow(
     id: 'asset_car',
     name: 'Car',
     currencyId: _prefCurrencyCode,
@@ -418,7 +418,7 @@ List<AssetValuationInDB> _assetValuationsToCreate() => [
     ('asset_car', 12, 20500.0),
     ('asset_car', 0, 17800.0),
   ])
-    AssetValuationInDB(
+    assetValuationRow(
       id: generateUUID(),
       assetId: assetId,
       date: _monthsAgo(monthsAgo),
@@ -437,7 +437,7 @@ final List<TransactionFilterSetInDB> _goalFilterSetsToCreate = [
 ];
 
 List<GoalInDB> _goalsToCreate() => [
-  GoalInDB(
+  goalRow(
     id: 'goal_emergency',
     name: 'Emergency fund',
     amount: 12000,
@@ -446,7 +446,7 @@ List<GoalInDB> _goalsToCreate() => [
     type: GoalType.income,
     filterID: 'goal_filter_emergency',
   ),
-  GoalInDB(
+  goalRow(
     id: 'goal_trip',
     name: 'Trip to Japan',
     amount: 9000,
@@ -508,7 +508,7 @@ Future<void> fillWithDemoData() async {
     // Salary: Once a month, around the 28th
     if (date.day == 28) {
       transactions.add(
-        TransactionInDB(
+        transactionRow(
           id: generateUUID(),
           date: date,
           accountID: _bankAccountID,
@@ -587,7 +587,7 @@ Future<void> fillWithDemoData() async {
         }
 
         transactions.add(
-          TransactionInDB(
+          transactionRow(
             id: transactionId,
             date: date.add(Duration(hours: 8 + random.nextInt(12))),
             accountID: accountId,
@@ -645,7 +645,7 @@ Future<void> fillWithDemoData() async {
 
         final transactionId = generateUUID();
         transactions.add(
-          TransactionInDB(
+          transactionRow(
             id: transactionId,
             date: date.add(Duration(hours: 8 + random.nextInt(12))),
             accountID: accountId,
@@ -686,11 +686,20 @@ Future<void> fillWithDemoData() async {
   // currency (accounts, budgets, goals, transactions, assets and prices).
   final accounts = [
     for (final a in _accountsToCreate)
-      a.copyWith(iniValue: demoAmount(a.iniValue)),
+      a.copyWith(
+        iniValue: demoAmount(a.iniValue),
+        iniValueMinor: MinorUnits.fromMajor(
+          demoAmount(a.iniValue),
+          a.iniValueScale,
+        ),
+      ),
   ];
   final allTransactions = [
     for (final t in [...transactions, ..._recurrentTransactionsToCreate()])
-      t.copyWith(value: demoAmount(t.value)),
+      t.copyWith(
+        value: demoAmount(t.value),
+        valueMinor: MinorUnits.fromMajor(demoAmount(t.value), t.valueScale),
+      ),
   ];
 
   await db.batch((batch) {
@@ -699,7 +708,13 @@ Future<void> fillWithDemoData() async {
     batch.insertAll(db.transactionFilterSets, _budgetFilterSetsToCreate);
     batch.insertAll(db.budgets, [
       for (final b in _budgetsToCreate)
-        b.copyWith(limitAmount: demoAmount(b.limitAmount)),
+        b.copyWith(
+          limitAmount: demoAmount(b.limitAmount),
+          limitAmountMinor: MinorUnits.fromMajor(
+            demoAmount(b.limitAmount),
+            b.limitAmountScale,
+          ),
+        ),
     ]);
     batch.insertAll(db.transactions, allTransactions);
     batch.insertAll(db.transactionTags, transactionTags);
@@ -715,12 +730,21 @@ Future<void> fillWithDemoData() async {
     batch.insertAll(db.assets, _assetsToCreate());
     batch.insertAll(db.assetValuations, [
       for (final v in _assetValuationsToCreate())
-        v.copyWith(value: demoAmount(v.value)),
+        v.copyWith(
+          value: demoAmount(v.value),
+          valueMinor: MinorUnits.fromMajor(demoAmount(v.value), v.valueScale),
+        ),
     ]);
     batch.insertAll(db.transactionFilterSets, _goalFilterSetsToCreate);
     batch.insertAll(db.goals, [
       for (final g in _goalsToCreate())
-        g.copyWith(amount: demoAmount(g.amount)),
+        g.copyWith(
+          amount: demoAmount(g.amount),
+          amountMinor: MinorUnits.fromMajor(
+            demoAmount(g.amount),
+            g.amountScale,
+          ),
+        ),
     ]);
   });
 
@@ -751,8 +775,17 @@ Future<void> fillWithDemoData() async {
     Logger.printDebug(
       'Adjusting account balance (current: $currentBalance)...',
     );
-    await (db.update(db.accounts)..where((a) => a.id.equals(_cashAccountID)))
-        .write(cash.copyWith(iniValue: cash.iniValue - currentBalance));
+    await (db.update(
+      db.accounts,
+    )..where((a) => a.id.equals(_cashAccountID))).write(
+      cash.copyWith(
+        iniValue: cash.iniValue - currentBalance,
+        iniValueMinor: MinorUnits.fromMajor(
+          cash.iniValue - currentBalance,
+          cash.iniValueScale,
+        ),
+      ),
+    );
   }
 
   Logger.printDebug('Demo data seeding finished.');

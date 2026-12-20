@@ -66,7 +66,9 @@ CREATE TABLE IF NOT EXISTS accounts (
     groupName TEXT,
 
     
-    iniValue REAL NOT NULL,
+    iniValueMinor INTEGER NOT NULL CHECK((typeof(iniValueMinor) = 'integer' AND iniValueMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    iniValueScale INTEGER NOT NULL CHECK(iniValueScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    iniValue REAL NOT NULL GENERATED ALWAYS AS (iniValueMinor * 1.0 / iniValueScale) VIRTUAL,
 
     -- Creation/Opening date of this account. Before this date, no transactions can exists on it.
     date DATETIME NOT NULL,
@@ -141,7 +143,9 @@ CREATE TABLE IF NOT EXISTS assets (
     currencyId TEXT NOT NULL REFERENCES currencies(code) ON DELETE CASCADE ON UPDATE CASCADE,
 
     -- Initial/purchase value of the asset
-    initialValue REAL NOT NULL DEFAULT 0,
+    initialValueMinor INTEGER NOT NULL CHECK((typeof(initialValueMinor) = 'integer' AND initialValueMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    initialValueScale INTEGER NOT NULL CHECK(initialValueScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    initialValue REAL NOT NULL GENERATED ALWAYS AS (initialValueMinor * 1.0 / initialValueScale) VIRTUAL,
 
     -- Date this asset was acquired or created
     creationDate DATETIME NOT NULL,
@@ -164,7 +168,9 @@ CREATE TABLE IF NOT EXISTS assetValuations (
     date TEXT NOT NULL MAPPED BY `const DateTypeConverter()`,
 
     -- Value at the time of this snapshot, in the currency of the account or asset
-    value REAL NOT NULL
+    valueMinor INTEGER NOT NULL CHECK((typeof(valueMinor) = 'integer' AND valueMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    valueScale INTEGER NOT NULL CHECK(valueScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    value REAL NOT NULL GENERATED ALWAYS AS (valueMinor * 1.0 / valueScale) VIRTUAL
 ) AS AssetValuationInDB;
 
 -- A financial instrument (stock, fund, crypto) that can be held inside
@@ -319,7 +325,9 @@ CREATE TABLE IF NOT EXISTS accountSnapshots (
     -- snapshot is the account's authoritative state on its date, so this value
     -- sets the cash side of the balance from that date on. Transactions dated
     -- after it accumulate on top of it.
-    cash REAL NOT NULL DEFAULT 0,
+    cashMinor INTEGER NOT NULL CHECK((typeof(cashMinor) = 'integer' AND cashMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    cashScale INTEGER NOT NULL CHECK(cashScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    cash REAL NOT NULL GENERATED ALWAYS AS (cashMinor * 1.0 / cashScale) VIRTUAL,
 
     UNIQUE(accountID, date)
 ) AS AccountSnapshotInDB;
@@ -350,7 +358,9 @@ CREATE TABLE IF NOT EXISTS transactions (
   accountID TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE ON UPDATE CASCADE,
   
   -- Monetary amount related to this transaction, in the currency of its account
-  value REAL NOT NULL,
+  valueMinor INTEGER NOT NULL CHECK((typeof(valueMinor) = 'integer' AND valueMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    valueScale INTEGER NOT NULL CHECK(valueScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    value REAL NOT NULL GENERATED ALWAYS AS (valueMinor * 1.0 / valueScale) VIRTUAL,
 
   -- Title or main label of this transaction. If not defined, the category name is used normally as fallback
   title TEXT,
@@ -383,7 +393,9 @@ CREATE TABLE IF NOT EXISTS transactions (
   receivingAccountID TEXT REFERENCES accounts(id) ON DELETE CASCADE ON UPDATE CASCADE,
 
   -- In case this transaction is a transfer, the value that will be added to the receiving account. This value can be different from the `value` field if the transfer involves a currency exchange. It will always be in the currency of the receiving account.
-  valueInDestiny REAL,
+  valueInDestinyMinor INTEGER CHECK((typeof(valueInDestinyMinor) = 'integer' AND valueInDestinyMinor BETWEEN -9007199254740991 AND 9007199254740991) OR valueInDestinyMinor IS NULL),
+    valueInDestinyScale INTEGER NOT NULL CHECK(valueInDestinyScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    valueInDestiny REAL GENERATED ALWAYS AS (valueInDestinyMinor * 1.0 / valueInDestinyScale) VIRTUAL,
 
   isHidden BOOLEAN NOT NULL DEFAULT 0,
 
@@ -498,7 +510,9 @@ CREATE TABLE IF NOT EXISTS budgets (
   name TEXT NOT NULL UNIQUE,
 
   --  Maximum value that the budget takes. It will always be in the user's preferred currency
-  limitAmount REAL NOT NULL,
+  limitAmountMinor INTEGER NOT NULL CHECK((typeof(limitAmountMinor) = 'integer' AND limitAmountMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    limitAmountScale INTEGER NOT NULL CHECK(limitAmountScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    limitAmount REAL NOT NULL GENERATED ALWAYS AS (limitAmountMinor * 1.0 / limitAmountScale) VIRTUAL,
 
   -- Periodicity of the budget. If null, the budget is a single-time budget
   intervalPeriod ENUMNAME(Periodicity) CHECK(intervalPeriod IN ('day','week','month','year')),
@@ -521,9 +535,13 @@ CREATE TABLE IF NOT EXISTS goals (
   name TEXT NOT NULL UNIQUE,
 
   --  Target amount of the goal. It will always be in the user's preferred currency
-  amount REAL NOT NULL,
+  amountMinor INTEGER NOT NULL CHECK((typeof(amountMinor) = 'integer' AND amountMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    amountScale INTEGER NOT NULL CHECK(amountScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    amount REAL NOT NULL GENERATED ALWAYS AS (amountMinor * 1.0 / amountScale) VIRTUAL,
 
-  initialAmount REAL NOT NULL DEFAULT 0,
+  initialAmountMinor INTEGER NOT NULL CHECK((typeof(initialAmountMinor) = 'integer' AND initialAmountMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    initialAmountScale INTEGER NOT NULL CHECK(initialAmountScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    initialAmount REAL NOT NULL GENERATED ALWAYS AS (initialAmountMinor * 1.0 / initialAmountScale) VIRTUAL,
 
   -- Custom start date
   startDate DATETIME NOT NULL,
@@ -551,7 +569,9 @@ CREATE TABLE IF NOT EXISTS debts (
     currencyId TEXT NOT NULL REFERENCES currencies(code) ON DELETE CASCADE ON UPDATE CASCADE,
     
     -- Initial amount of the debt, in the currency of the debt. This amount will not be used to calculate user balances
-    initialAmount REAL NOT NULL DEFAULT 0,
+    initialAmountMinor INTEGER NOT NULL CHECK((typeof(initialAmountMinor) = 'integer' AND initialAmountMinor BETWEEN -9007199254740991 AND 9007199254740991)),
+    initialAmountScale INTEGER NOT NULL CHECK(initialAmountScale IN (1,10,100,1000,10000,100000,1000000,10000000,100000000)),
+    initialAmount REAL NOT NULL GENERATED ALWAYS AS (initialAmountMinor * 1.0 / initialAmountScale) VIRTUAL,
 
     -- Date on which the debt was created or the money was lent/borrowed. Before this date, no transactions can exists on it.
     startDate DATETIME NOT NULL,

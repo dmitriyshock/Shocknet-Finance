@@ -70,7 +70,7 @@ class _ValuationFormDialogState extends State<ValuationFormDialog> {
     final value = double.tryParse(_valueController.text);
     if (value == null) return;
 
-    final result = AssetValuationInDB(
+    final result = assetValuationRow(
       id: widget.valuationToEdit?.id ?? generateUUID(),
       assetId: widget.assetId,
       date: _date,

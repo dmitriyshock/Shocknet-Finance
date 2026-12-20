@@ -59,7 +59,7 @@ void main() {
       await db
           .into(db.accounts)
           .insert(
-            AccountInDB(
+            accountRow(
               id: id,
               name: id,
               groupName: 'Group',
@@ -101,181 +101,170 @@ void main() {
     fail('Dashboard did not deliver refreshed data');
   }
 
-  testWidgets(
-    'refresh replaces cached queries and preserves page selections',
-    (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1400, 1000);
-      addTearDown(() {
-        tester.view.resetDevicePixelRatio();
-        tester.view.resetPhysicalSize();
-      });
-      final historical = DatePeriod.customRange(DateTime(2020), DateTime(2021));
-      appStateData[AppDataKey.lastDashboardDatePeriod] = historical
-          .toJsonString();
-      final scheme = ColorScheme.fromSeed(seedColor: Colors.blue);
-      await tester.pumpWidget(
-        TranslationProvider(
-          child: MaterialApp(
-            scaffoldMessengerKey: snackbarKey,
-            theme: ThemeData(
-              colorScheme: scheme,
-              extensions: [AppColors.fromColorScheme(scheme)],
-            ),
-            home: PageSwitcher(key: tabsPageKey),
+  testWidgets('refresh replaces cached queries and preserves page selections', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1400, 1000);
+    addTearDown(() {
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetPhysicalSize();
+    });
+    final historical = DatePeriod.customRange(DateTime(2020), DateTime(2021));
+    appStateData[AppDataKey.lastDashboardDatePeriod] = historical
+        .toJsonString();
+    final scheme = ColorScheme.fromSeed(seedColor: Colors.blue);
+    await tester.pumpWidget(
+      TranslationProvider(
+        child: MaterialApp(
+          scaffoldMessengerKey: snackbarKey,
+          theme: ThemeData(
+            colorScheme: scheme,
+            extensions: [AppColors.fromColorScheme(scheme)],
           ),
+          home: PageSwitcher(key: tabsPageKey),
         ),
-      );
-      await waitUntil(tester, () {
-        final cards = find.byType(EvolutionCard);
-        return cards.evaluate().isNotEmpty &&
-            !tester.widget<EvolutionCard>(cards).loading &&
-            find.byType(ExpansionTile).evaluate().isNotEmpty;
-      });
-      final before = tester.widget<EvolutionCard>(find.byType(EvolutionCard));
-      final chartBefore = tester.widget<DashboardBalanceChart>(
-        find.byType(DashboardBalanceChart),
-      );
-      expect(before.finalValue, 100);
-      expect(before.currentPeriod.customDateRange, historical.customDateRange);
+      ),
+    );
+    await waitUntil(tester, () {
+      final cards = find.byType(EvolutionCard);
+      return cards.evaluate().isNotEmpty &&
+          !tester.widget<EvolutionCard>(cards).loading &&
+          find.byType(ExpansionTile).evaluate().isNotEmpty;
+    });
+    final before = tester.widget<EvolutionCard>(find.byType(EvolutionCard));
+    final chartBefore = tester.widget<DashboardBalanceChart>(
+      find.byType(DashboardBalanceChart),
+    );
+    expect(before.finalValue, 100);
+    expect(before.currentPeriod.customDateRange, historical.customDateRange);
 
-      // Other tabs keep loading indicators running, so pumpAndSettle never ends.
-      tabsPageKey.currentState!.changePage(AppMenuDestinationsID.budgets);
-      await tester.pump(const Duration(milliseconds: 400));
-      tabsPageKey.currentState!.changePage(AppMenuDestinationsID.dashboard);
-      await tester.pump(const Duration(milliseconds: 400));
+    // Other tabs keep loading indicators running, so pumpAndSettle never ends.
+    tabsPageKey.currentState!.changePage(AppMenuDestinationsID.budgets);
+    await tester.pump(const Duration(milliseconds: 400));
+    tabsPageKey.currentState!.changePage(AppMenuDestinationsID.dashboard);
+    await tester.pump(const Duration(milliseconds: 400));
 
-      final categories = find.byType(PieChartByCategories);
-      final income = find.descendant(
+    final categories = find.byType(PieChartByCategories);
+    final income = find.descendant(
+      of: categories,
+      matching: find.text(t.transaction.types.income(n: 1)),
+    );
+    await waitUntil(tester, () => income.evaluate().isNotEmpty);
+    await tester.ensureVisible(income);
+    await tester.tap(income);
+    await tester.pump();
+    final group = find.byType(ExpansionTile);
+    await tester.ensureVisible(group);
+    await tester.tap(find.text('Group'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() async {
+      final categories = await db.select(db.categories).get();
+      await db
+          .into(db.transactions)
+          .insert(
+            transactionRow(
+              id: 'later-income',
+              accountID: 'refresh-account',
+              categoryID: categories.first.id,
+              date: DateTime.now(),
+              value: 25,
+              type: TransactionType.income,
+              isHidden: false,
+            ),
+          );
+    });
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<EvolutionCard>(find.byType(EvolutionCard)).finalValue,
+      125,
+    );
+
+    // Keyboard refresh works away from the top without losing scroll context.
+    final scroll = tester
+        .widget<SingleChildScrollView>(
+          find
+              .descendant(
+                of: find.byType(PageRefresh),
+                matching: find.byType(SingleChildScrollView),
+              )
+              .first,
+        )
+        .controller!;
+    final offset = scroll.offset;
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await waitUntil(
+      tester,
+      () =>
+          tester.widget<EvolutionCard>(find.byType(EvolutionCard)).finalValue ==
+              125 &&
+          find.byType(RefreshProgressIndicator).evaluate().isEmpty,
+    );
+
+    final after = tester.widget<EvolutionCard>(find.byType(EvolutionCard));
+    final chartAfter = tester.widget<DashboardBalanceChart>(
+      find.byType(DashboardBalanceChart),
+    );
+    expect(chartAfter.key, isNot(chartBefore.key));
+    expect(after.currentPeriod.customDateRange, historical.customDateRange);
+    expect(after.changeValue, before.changeValue);
+    expect(scroll.offset, closeTo(offset, 1));
+    final tabs = tester.widget<ExpandingSegmentedTabs<TransactionType>>(
+      find.descendant(
         of: categories,
-        matching: find.text(t.transaction.types.income(n: 1)),
-      );
-      await waitUntil(tester, () => income.evaluate().isNotEmpty);
-      await tester.ensureVisible(income);
-      await tester.tap(income);
-      await tester.pump();
-      final group = find.byType(ExpansionTile);
-      await tester.ensureVisible(group);
-      await tester.tap(find.text('Group'));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.runAsync(() async {
-        final categories = await db.select(db.categories).get();
-        await db
-            .into(db.transactions)
-            .insert(
-              TransactionInDB(
-                id: 'later-income',
-                accountID: 'refresh-account',
-                categoryID: categories.first.id,
-                date: DateTime.now(),
-                value: 25,
-                type: TransactionType.income,
-                isHidden: false,
-              ),
-            );
-      });
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
-      expect(
-        tester.widget<EvolutionCard>(find.byType(EvolutionCard)).finalValue,
-        125,
-      );
-
-      // Keyboard refresh works away from the top without losing scroll context.
-      final scroll = tester
-          .widget<SingleChildScrollView>(
-            find
-                .descendant(
-                  of: find.byType(PageRefresh),
-                  matching: find.byType(SingleChildScrollView),
-                )
-                .first,
-          )
-          .controller!;
-      final offset = scroll.offset;
-      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await waitUntil(
-        tester,
-        () =>
-            tester
-                    .widget<EvolutionCard>(find.byType(EvolutionCard))
-                    .finalValue ==
-                125 &&
-            find.byType(RefreshProgressIndicator).evaluate().isEmpty,
-      );
-
-      final after = tester.widget<EvolutionCard>(find.byType(EvolutionCard));
-      final chartAfter = tester.widget<DashboardBalanceChart>(
-        find.byType(DashboardBalanceChart),
-      );
-      expect(chartAfter.key, isNot(chartBefore.key));
-      expect(after.currentPeriod.customDateRange, historical.customDateRange);
-      expect(after.changeValue, before.changeValue);
-      expect(scroll.offset, closeTo(offset, 1));
-      final tabs = tester.widget<ExpandingSegmentedTabs<TransactionType>>(
-        find.descendant(
-          of: categories,
-          matching: find.byType(ExpandingSegmentedTabs<TransactionType>),
-        ),
-      );
-      expect(tabs.selected, TransactionType.income);
-      await tester.ensureVisible(group);
-      expect(find.text('refresh-account'), findsOneWidget);
-      final maxPeriod = find.text(t.home.date_ranges.max);
-      await tester.ensureVisible(maxPeriod);
-      await tester.tap(maxPeriod);
-      final line = find.descendant(
-        of: find.byType(DashboardBalanceChart),
-        matching: find.byType(LineChart),
-      );
-      await waitUntil(tester, () {
-        return line.evaluate().isNotEmpty &&
-            tester
-                    .widget<LineChart>(line)
-                    .data
-                    .lineBarsData
-                    .single
-                    .spots
-                    .last
-                    .y ==
-                125;
-      });
-      final previousEnd = tester
-          .widget<LineChart>(line)
-          .data
-          .lineBarsData
-          .single
-          .spots
-          .last
-          .x;
-      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await waitUntil(tester, () {
-        return line.evaluate().isNotEmpty &&
-            tester
-                    .widget<LineChart>(line)
-                    .data
-                    .lineBarsData
-                    .single
-                    .spots
-                    .last
-                    .x >
-                previousEnd &&
-            find.byType(RefreshProgressIndicator).evaluate().isEmpty;
-      });
-      expect(
-        tester.widget<LineChart>(line).data.lineBarsData.single.spots.last.y,
-        125,
-      );
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-      await tester.pumpAndSettle();
-    },
-    variant: TargetPlatformVariant({TargetPlatform.windows}),
-  );
+        matching: find.byType(ExpandingSegmentedTabs<TransactionType>),
+      ),
+    );
+    expect(tabs.selected, TransactionType.income);
+    await tester.ensureVisible(group);
+    expect(find.text('refresh-account'), findsOneWidget);
+    final maxPeriod = find.text(t.home.date_ranges.max);
+    await tester.ensureVisible(maxPeriod);
+    await tester.tap(maxPeriod);
+    final line = find.descendant(
+      of: find.byType(DashboardBalanceChart),
+      matching: find.byType(LineChart),
+    );
+    await waitUntil(tester, () {
+      return line.evaluate().isNotEmpty &&
+          tester
+                  .widget<LineChart>(line)
+                  .data
+                  .lineBarsData
+                  .single
+                  .spots
+                  .last
+                  .y ==
+              125;
+    });
+    final previousEnd = tester
+        .widget<LineChart>(line)
+        .data
+        .lineBarsData
+        .single
+        .spots
+        .last
+        .x;
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await waitUntil(tester, () {
+      return line.evaluate().isNotEmpty &&
+          tester.widget<LineChart>(line).data.lineBarsData.single.spots.last.x >
+              previousEnd &&
+          find.byType(RefreshProgressIndicator).evaluate().isEmpty;
+    });
+    expect(
+      tester.widget<LineChart>(line).data.lineBarsData.single.spots.last.y,
+      125,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant({TargetPlatform.windows}));
 }

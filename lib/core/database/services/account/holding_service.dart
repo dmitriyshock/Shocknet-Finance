@@ -203,9 +203,8 @@ class HoldingService {
         return Stream.value(e.value);
       }).toList();
 
-      return Rx.combineLatestList(
-        streams,
-      ).map((values) => values.fold<double>(0, (a, b) => a + b));
+      return Rx.combineLatestList(streams)
+          .map((values) => values.fold<double>(0, (a, b) => a + b));
     });
   }
 
@@ -217,8 +216,9 @@ class HoldingService {
     String toCurrency, {
     DateTime? date,
   }) {
-    final codes = (valuations.map((v) => v.currencyId).toSet()
-      ..remove(toCurrency)).toList();
+    final codes =
+        (valuations.map((v) => v.currencyId).toSet()..remove(toCurrency))
+            .toList();
 
     if (codes.isEmpty) return Stream.value(sumValuations(valuations, (_) => 1));
 
@@ -920,7 +920,7 @@ class HoldingService {
       await db
           .into(db.accountSnapshots)
           .insert(
-            AccountSnapshotInDB(
+            accountSnapshotRow(
               id: snapshotId,
               accountID: accountId,
               date: date,
@@ -1094,7 +1094,7 @@ class HoldingService {
     await db
         .into(db.transactions)
         .insert(
-          TransactionInDB(
+          transactionRow(
             id: generateUUID(),
             date: date,
             accountID: accountId,

@@ -55,7 +55,7 @@ void main() {
     await db
         .into(db.transactions)
         .insert(
-          TransactionInDB(
+          transactionRow(
             id: id,
             date: DateTime(2026, 1, 1),
             accountID: 'account',

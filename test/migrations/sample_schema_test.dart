@@ -70,7 +70,7 @@ void main() {
 
     for (final entry in expected.entries) {
       final columns = sample
-          .select('PRAGMA table_info(${entry.key})')
+          .select('PRAGMA table_xinfo(${entry.key})')
           .map((r) => r['name'] as String)
           .toSet();
 

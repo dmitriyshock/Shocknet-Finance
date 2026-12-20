@@ -84,6 +84,8 @@ enum AccountTrackingMode {
 
 class Account extends AccountInDB {
   Account({
+    int? iniValueMinor,
+    int? iniValueScale,
     required super.id,
     required super.name,
     required super.iniValue,
@@ -100,7 +102,17 @@ class Account extends AccountInDB {
     super.iban,
     super.swift,
     super.color,
-  }) : super(currencyId: currency.code);
+  }) : super(
+         iniValueMinor:
+             iniValueMinor ??
+             MinorUnits.fromMajor(
+               iniValue,
+               MinorUnits.scale(currency.decimalPlaces),
+             ),
+         iniValueScale:
+             iniValueScale ?? MinorUnits.scale(currency.decimalPlaces),
+         currencyId: currency.code,
+       );
 
   /// Currency of all the transactions of this account. When you change this currency all transactions in this account
   /// will have the new currency but their amount/value will remain the same.
@@ -130,12 +142,10 @@ class Account extends AccountInDB {
 
     return IconDisplayer(
       supportedIcon: icon,
-      mainColor: getComputedColor(
-        context,
-      ).lighten(isDark ? IconDisplayer.darkLightenFactor : 0),
-      secondaryColor: getComputedColor(
-        context,
-      ).lighten(isDark ? 0 : IconDisplayer.darkLightenFactor),
+      mainColor: getComputedColor(context)
+          .lighten(isDark ? IconDisplayer.darkLightenFactor : 0),
+      secondaryColor: getComputedColor(context)
+          .lighten(isDark ? 0 : IconDisplayer.darkLightenFactor),
       displayMode: IconDisplayMode.polygon,
       size: size,
       borderRadius: 20,

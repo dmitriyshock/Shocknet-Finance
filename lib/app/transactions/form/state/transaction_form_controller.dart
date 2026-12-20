@@ -791,12 +791,14 @@ class TransactionFormController extends ChangeNotifier {
           .roundWithDecimals(transferTo.currency.decimalPlaces);
     }
 
-    final transactionToPost = TransactionInDB(
+    final transactionToPost = transactionRow(
       id: newTrID,
       date: date,
       type: transactionType,
       accountID: postingFrom!.id,
       value: signedValue,
+      decimals: postingFrom.currency.decimalPlaces,
+      destinationDecimals: transferTo?.currency.decimalPlaces,
       isHidden: false,
       status: recurrentRule.isNoRecurrent && date.compareTo(DateTime.now()) > 0
           ? TransactionStatus.pending
@@ -819,15 +821,9 @@ class TransactionFormController extends ChangeNotifier {
       assetID: _transactionToEdit?.assetID,
     );
 
-    Future<int> postCall = TransactionService.instance.updateTransaction(
-      transactionToPost,
-    );
-
-    if (!isEditMode) {
-      postCall = TransactionService.instance.insertTransaction(
-        transactionToPost,
-      );
-    }
+    final postCall = isEditMode
+        ? TransactionService.instance.updateTransaction(transactionToPost)
+        : TransactionService.instance.insertTransaction(transactionToPost);
 
     await postCall
         .then((value) async {
@@ -943,12 +939,13 @@ class TransactionFormController extends ChangeNotifier {
         ? (securityTradeIsBuy ? t.assets.holdings.buy : t.assets.holdings.sell)
         : titleTrim;
 
-    final tx = TransactionInDB(
+    final tx = transactionRow(
       id: id,
       date: date,
       type: TransactionType.investment,
       accountID: account.id,
       value: signedCash,
+      decimals: account.currency.decimalPlaces,
       isHidden: false,
       status: recurrentRule.isNoRecurrent && date.compareTo(DateTime.now()) > 0
           ? TransactionStatus.pending

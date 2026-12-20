@@ -4,6 +4,8 @@ class Asset extends AssetInDB {
   final CurrencyInDB currency;
 
   Asset({
+    int? initialValueMinor,
+    int? initialValueScale,
     required super.id,
     required super.name,
     required super.initialValue,
@@ -12,7 +14,17 @@ class Asset extends AssetInDB {
     required super.assetType,
     super.description,
     super.linkedDebtId,
-  }) : super(currencyId: currency.code);
+  }) : super(
+         initialValueMinor:
+             initialValueMinor ??
+             MinorUnits.fromMajor(
+               initialValue,
+               MinorUnits.scale(currency.decimalPlaces),
+             ),
+         initialValueScale:
+             initialValueScale ?? MinorUnits.scale(currency.decimalPlaces),
+         currencyId: currency.code,
+       );
 
   static Asset fromDB(AssetInDB asset, CurrencyInDB currency) => Asset(
     id: asset.id,

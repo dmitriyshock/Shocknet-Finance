@@ -114,9 +114,8 @@ class _AssetFormPageState extends State<AssetFormPage> {
   bool get _creationDateBeforeAcquisitionTransaction {
     final tx = _acquisitionTransaction;
     if (tx == null) return false;
-    return DateUtils.dateOnly(
-      _creationDate,
-    ).isBefore(DateUtils.dateOnly(tx.date));
+    return DateUtils.dateOnly(_creationDate)
+        .isBefore(DateUtils.dateOnly(tx.date));
   }
 
   bool get _creationDateInvalid => _creationDateBeforeAcquisitionTransaction;
@@ -161,9 +160,8 @@ class _AssetFormPageState extends State<AssetFormPage> {
       alignment: AlignmentDirectional.centerStart,
       child: Text(
         title,
-        style: Theme.of(
-          context,
-        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+        style: Theme.of(context).textTheme.titleSmall
+            ?.copyWith(fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -564,7 +562,7 @@ class _AssetFormPageState extends State<AssetFormPage> {
     }
 
     // Legacy column: the purchase value is stored as a valuation instead.
-    final AssetInDB assetToSubmit = AssetInDB(
+    final AssetInDB assetToSubmit = assetRow(
       id: _assetToEdit?.id ?? generateUUID(),
       name: _nameController.text,
       initialValue: 0,
@@ -634,7 +632,7 @@ class _AssetFormPageState extends State<AssetFormPage> {
 
       if (purchaseValue != null) {
         await valuationService.insertOrUpdateValuation(
-          AssetValuationInDB(
+          assetValuationRow(
             id: _originalPurchaseValuationId ?? generateUUID(),
             assetId: assetId,
             date: _creationDate,
@@ -654,7 +652,7 @@ class _AssetFormPageState extends State<AssetFormPage> {
     if (currentValue != null &&
         (_assetToEdit == null || currentValue != _latestValuationValue)) {
       await valuationService.insertOrUpdateValuation(
-        AssetValuationInDB(
+        assetValuationRow(
           id: generateUUID(),
           assetId: assetId,
           date: DateTime.now(),

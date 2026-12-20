@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:monekin/core/database/app_db.dart'
-    show BudgetInDB, TransactionFilterSetInDB;
+    show MinorUnits, BudgetInDB, TransactionFilterSetInDB;
 import 'package:monekin/core/models/date-utils/date_period.dart';
 import 'package:monekin/core/models/date-utils/date_period_state.dart';
 import 'package:monekin/core/models/mixins/financial_target_direction.enum.dart';
@@ -29,6 +29,8 @@ class Budget extends BudgetInDB
       FinancialTargetDirection.toExpense;
 
   Budget({
+    int? limitAmountMinor,
+    int? limitAmountScale,
     required super.id,
     required super.name,
     required super.limitAmount,
@@ -37,7 +39,13 @@ class Budget extends BudgetInDB
     super.startDate,
     super.endDate,
   }) : _dbTrFilters = trFilters,
-       super(filterID: trFilters.id);
+       super(
+         limitAmountMinor:
+             limitAmountMinor ??
+             MinorUnits.fromMajor(limitAmount, MinorUnits.scale(2)),
+         limitAmountScale: limitAmountScale ?? MinorUnits.scale(2),
+         filterID: trFilters.id,
+       );
 
   DateTimeRange get currentDateRange {
     final toReturn = periodState.getDates();

@@ -26,6 +26,10 @@ class MoneyTransaction extends TransactionInDB {
   List<Tag> tags;
 
   MoneyTransaction({
+    int? valueMinor,
+    int? valueScale,
+    int? valueInDestinyMinor,
+    int? valueInDestinyScale,
     required super.id,
     required super.date,
     required super.value,
@@ -76,6 +80,32 @@ class MoneyTransaction extends TransactionInDB {
              : null,
        ),
        super(
+         valueMinor:
+             valueMinor ??
+             MinorUnits.fromMajor(
+               value,
+               MinorUnits.scale(accountCurrency.decimalPlaces),
+             ),
+         valueScale:
+             valueScale ?? MinorUnits.scale(accountCurrency.decimalPlaces),
+         valueInDestinyMinor:
+             valueInDestinyMinor ??
+             (valueInDestiny == null
+                 ? null
+                 : MinorUnits.fromMajor(
+                     valueInDestiny,
+                     MinorUnits.scale(
+                       receivingAccountCurrency?.decimalPlaces ??
+                           accountCurrency.decimalPlaces,
+                     ),
+                   )),
+         valueInDestinyScale:
+             valueInDestinyScale ??
+             MinorUnits.scale(
+               receivingAccountCurrency?.decimalPlaces ??
+                   accountCurrency.decimalPlaces,
+             ),
+
          accountID: account.id,
          categoryID: category?.id,
          receivingAccountID: receivingAccount?.id,

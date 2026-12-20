@@ -24,7 +24,7 @@ const _usd = CurrencyInDB(
   type: 0,
 );
 
-AccountInDB _account(String id, String currencyId) => AccountInDB(
+AccountInDB _account(String id, String currencyId) => accountRow(
   id: id,
   name: id,
   iniValue: 0,

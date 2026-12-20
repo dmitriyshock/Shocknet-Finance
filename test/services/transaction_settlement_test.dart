@@ -42,7 +42,7 @@ void main() {
     await db
         .into(db.accounts)
         .insert(
-          AccountInDB(
+          accountRow(
             id: 'acc-1',
             name: 'Account',
             iniValue: 0,
@@ -87,7 +87,7 @@ void main() {
     return db
         .into(db.transactions)
         .insert(
-          TransactionInDB(
+          transactionRow(
             id: id,
             date: date,
             accountID: 'acc-1',

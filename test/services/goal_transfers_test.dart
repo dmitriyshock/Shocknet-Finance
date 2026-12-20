@@ -19,7 +19,7 @@ void main() {
     return db
         .into(db.accounts)
         .insert(
-          AccountInDB(
+          accountRow(
             id: id,
             name: id,
             iniValue: 0,
@@ -45,7 +45,7 @@ void main() {
     return db
         .into(db.transactions)
         .insert(
-          TransactionInDB(
+          transactionRow(
             id: id,
             date: date,
             accountID: from,
@@ -62,7 +62,7 @@ void main() {
     return db
         .into(db.transactions)
         .insert(
-          TransactionInDB(
+          transactionRow(
             id: id,
             date: DateTime(2026, 6),
             accountID: 'checking',
