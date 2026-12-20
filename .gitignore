@@ -73,3 +73,5 @@ app-marketplaces/screenshots/store/*
 *.db-*
 *.snfb
 !assets/sql/samples/v*_sample.db
+
+/android/.kotlin/

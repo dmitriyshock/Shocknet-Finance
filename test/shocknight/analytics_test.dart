@@ -1,0 +1,236 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:monekin/core/database/app_db.dart';
+import 'package:monekin/core/database/services/shocknight/analytics_service.dart';
+import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
+import 'package:monekin/core/database/services/shocknight/queries.dart';
+import 'package:monekin/core/models/imports/draft.dart';
+
+import 'database_fixture.dart';
+
+void main() {
+  late AppDB db;
+  late LedgerService ledger;
+  late AnalyticsService stats;
+  final date = DateTime(2026, 1, 1, 17, 30);
+  final period = ReportWindow.forDate(date);
+  final asOf = DateTime(2026, 1, 26);
+  final purchase = FinanceDraft(
+    merchant: 'Лента',
+    totalMinor: 250001,
+    date: date,
+    accountId: 'sf-card',
+    source: DraftSource.file,
+    receipt: true,
+    items: const [
+      LineItem(name: 'Креветки', totalMinor: 200001, priceMinor: 200001),
+      LineItem(
+        name: 'Мыло',
+        totalMinor: 50000,
+        priceMinor: 50000,
+        categoryId: '6_6',
+      ),
+    ],
+    payments: const [Payment('sf-card', 150001), Payment('sf-cash', 100000)],
+  );
+  final income = FinanceDraft(
+    merchant: 'Зарплата',
+    totalMinor: 1000000,
+    date: date,
+    kind: FlowKind.income,
+    accountId: 'sf-card',
+    source: DraftSource.manual,
+  );
+  final transfer = income.copyWith(
+    merchant: 'Кошелёк',
+    totalMinor: 310000,
+    kind: FlowKind.transfer,
+    destinationId: 'sf-cash',
+  );
+  setUp(() async {
+    db = await financeFixture();
+    ledger = LedgerService(db);
+    stats = AnalyticsService(db);
+  });
+  tearDown(() async {
+    await db.close();
+  });
+
+  test(
+    'ruble ledger: transfers affect the two accounts once, not spending',
+    () async {
+      await ledger.saveBatch([income, transfer, purchase]);
+      final report = await stats.report(period, now: asOf);
+      expect(report.balance, 749999);
+      expect(report.accounts.map((e) => e.minor), [539999, 210000]);
+      expect(report.income, 1000000);
+      expect(report.expense, 250001);
+      expect(report.purchases, 1);
+      expect(report.average, 250001);
+      expect(report.storeTotals.single.count, 1);
+      expect(report.products.map((e) => e.count), [1, 1]);
+      expect(report.categoryTotals.map((e) => e.minor), [200001, 50000]);
+      expect(report.priceHistory('креветки').single.price, 200001);
+      expect(report.forecast(asOf), isNull);
+    },
+  );
+  test(
+    'split allocations preserve the exact category and account marginals',
+    () async {
+      await ledger.save(purchase);
+      final card = await stats.report(
+        period,
+        filter: const ReportFilter(accounts: {'sf-card'}),
+        now: asOf,
+      );
+      final cash = await stats.report(
+        period,
+        filter: const ReportFilter(accounts: {'sf-cash'}),
+        now: asOf,
+      );
+      expect(card.expense, 150001);
+      expect(cash.expense, 100000);
+      expect(
+        cash.categoryTotals.first.minor + card.categoryTotals.first.minor,
+        200001,
+      );
+      expect(
+        cash.categoryTotals.last.minor + card.categoryTotals.last.minor,
+        50000,
+      );
+      final food = await stats.report(
+        period,
+        filter: const ReportFilter(categories: {'2'}),
+        now: asOf,
+      );
+      expect(food.expense, 200001);
+      expect(food.balance, -250001);
+      expect(food.products.single.key, 'креветки');
+      final household = await stats.report(
+        period,
+        filter: const ReportFilter(exclude: {'2_4'}),
+        now: asOf,
+      );
+      expect(household.expense, 50000);
+      expect(household.products.single.key, 'мыло');
+    },
+  );
+  test(
+    'refund without lines uses original basket allocation including rounding',
+    () async {
+      final result = await ledger.save(purchase.copyWith(payments: []));
+      await ledger.save(
+        income.copyWith(
+          kind: FlowKind.refund,
+          refundOf: result.tx,
+          totalMinor: 100000,
+          merchant: 'Лента',
+        ),
+      );
+      final report = await stats.report(period, now: asOf);
+      expect(report.income, 0);
+      expect(report.expense, 150001);
+      expect(report.balance, -150001);
+      expect(report.categoryTotals.map((v) => v.minor), [120001, 30000]);
+      expect(report.products.first.count, 1);
+    },
+  );
+  test(
+    'one-off purchases and subscriptions are independently filtered',
+    () async {
+      await ledger.saveBatch([
+        income,
+        purchase.copyWith(oneOff: true),
+        income.copyWith(
+          kind: FlowKind.expense,
+          merchant: 'Яндекс Плюс',
+          totalMinor: 29900,
+          subscription: true,
+        ),
+      ]);
+      final report = await stats.report(
+        period,
+        filter: const ReportFilter(skipOneOff: true),
+        now: asOf,
+      );
+      expect(report.income, 1000000);
+      expect(report.subscriptions, 29900);
+      expect(report.expense, 29900);
+      expect(report.balance, 720099);
+      expect(
+        (await stats.report(
+          period,
+          filter: const ReportFilter(subscriptionsOnly: true),
+        )).entries.single.title,
+        'Яндекс Плюс',
+      );
+    },
+  );
+  test(
+    'period shifts use real calendar boundaries and include last local day',
+    () async {
+      final leap = ReportWindow.forDate(DateTime(2024, 2));
+      expect(leap.days, 29);
+      expect(leap.shift(-1).start, DateTime(2024));
+      expect(leap.shift(1).days, 31);
+      expect(
+        ReportWindow.forDate(DateTime(2025, 1, 1), WindowUnit.week).start,
+        DateTime(2024, 12, 30),
+      );
+      final custom = ReportWindow.range(
+        DateTime(2026, 1, 20),
+        DateTime(2026, 1, 31),
+      );
+      expect(custom.shift(-1).days, 12);
+      await ledger.saveBatch([
+        income.copyWith(date: DateTime(2026, 1, 31, 23, 59, 59)),
+        income.copyWith(date: DateTime(2026, 2, 1)),
+      ]);
+      expect((await stats.report(custom)).income, 1000000);
+      expect((await stats.report(period)).timeline().last.income, 1000000);
+    },
+  );
+  test(
+    'price series, search and run rate exclude missing or non-posted entries',
+    () async {
+      await ledger.saveBatch([
+        income,
+        purchase,
+        purchase.copyWith(
+          date: DateTime(2026, 1, 18),
+          items: const [
+            LineItem(name: 'КРЕВЕТКИ', totalMinor: 250001, priceMinor: 250001),
+          ],
+        ),
+      ]);
+      final report = await stats.report(period, now: asOf);
+      expect(report.products.first.count, 2);
+      expect(report.products.first.firstPrice, 200001);
+      expect(report.products.first.lastPrice, 250001);
+      expect(report.priceHistory('креветки').length, 2);
+      // 499998 + round(499998 × 5 / 26). Only round the final increment.
+      expect(report.forecast(asOf), 596151);
+      await db.customStatement(
+        "UPDATE transactions SET status='P' WHERE type='I'",
+      );
+      final search = await stats.report(
+        period,
+        filter: const ReportFilter(query: 'кревет'),
+        now: asOf,
+      );
+      expect(search.balance, -500002);
+      expect(search.purchases, 2);
+      expect(search.income, 0);
+    },
+  );
+  test('empty dashboard offers no fictitious forecast and no events', () async {
+    final report = await stats.report(period, now: asOf);
+    expect(report.balance, 0);
+    expect(report.entries, isEmpty);
+    expect(report.expense, 0);
+    expect(report.forecast(asOf), isNull);
+    expect(
+      (await db.firstRow('PRAGMA integrity_check'))!.data.values.single,
+      'ok',
+    );
+  });
+}

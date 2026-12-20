@@ -15,6 +15,11 @@ class SupportedLocale {
 
 const appSupportedLocales = [
   SupportedLocale(
+    locale: AppLocale.ru,
+    label: 'Русский',
+    writingSystem: WritingSystem.cyrillic,
+  ),
+  SupportedLocale(
     locale: AppLocale.es,
     label: 'Español',
     writingSystem: WritingSystem.latin,
