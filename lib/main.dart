@@ -39,6 +39,10 @@ void main() async {
   await UserSettingService.instance.initializeGlobalStateMap();
   await AppDataService.instance.initializeGlobalStateMap();
 
+  await LocaleSettings.setLocaleRaw(
+    appStateSettings[SettingKey.appLanguage] ?? 'ru',
+  );
+  Intl.defaultLocale = LocaleSettings.currentLocale.languageTag;
   PrivateModeService.instance.setPrivateMode(
     appStateSettings[SettingKey.privateModeAtLaunch] == '1',
   );
