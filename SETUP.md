@@ -29,3 +29,7 @@ git merge --no-commit --no-ff upstream/main
 ## Доступ к моделям ChatGPT
 
 См. [проверку протокола](docs/CHATGPT.md). Платный ключ OpenAI не нужен и не запрашивается.
+
+## Google
+
+[Настройка Gmail, Drive, OAuth и сертификатов](docs/GOOGLE.md)

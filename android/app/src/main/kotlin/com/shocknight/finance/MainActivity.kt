@@ -6,12 +6,15 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterFragmentActivity() {
     private val documents = DocumentBridge(this)
+    private val google = GoogleAccess(this, this)
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         Vault(applicationContext).attach(messenger)
         PaperReader(applicationContext).attach(messenger)
         documents.attach(messenger)
+        google.attach(messenger)
+        FinanceJobs.attach(applicationContext, messenger)
     }
 
     override fun onNewIntent(intent: Intent) {

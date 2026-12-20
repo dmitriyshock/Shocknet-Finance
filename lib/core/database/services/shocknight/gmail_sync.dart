@@ -1,0 +1,313 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:monekin/core/database/app_db.dart';
+import 'package:monekin/core/models/imports/draft.dart';
+import 'package:monekin/core/services/shocknight/documents.dart';
+import 'package:monekin/core/services/shocknight/gmail_api.dart';
+import 'package:monekin/core/services/shocknight/google_access.dart';
+import 'package:monekin/core/services/shocknight/network.dart';
+
+import 'cloud_links.dart';
+import 'ledger_service.dart';
+import 'queries.dart';
+
+typedef MailProgress = ({int imported, int review, int skipped, bool more});
+
+class GmailSync {
+  GmailSync(
+    this.links, {
+    this.reader = const DeviceDocuments(),
+    http.Client? client,
+  }) : client = client ?? http.Client();
+  final CloudLinks links;
+  final DeviceDocuments reader;
+  final http.Client client;
+  AppDB get db => links.db;
+  void close() => client.close();
+  GmailApi _api(GoogleSession session) =>
+      GmailApi(session, client, reader: reader);
+
+  Future<String> configure({
+    required String account,
+    required MailFilter filter,
+    String? key,
+    bool automatic = true,
+    int minutes = 30,
+  }) => CloudLock(db).run(() async {
+    if (minutes < 15 || minutes > 44640)
+      throw const FormatException('frequency');
+    final target = await db.firstRow(
+      "SELECT id FROM accounts WHERE id=? AND currencyId='RUB' AND type='money' AND isSaving=0 AND closingDate IS NULL",
+      [account],
+    );
+    if (target == null) throw const ServiceFailure('account');
+    final session = await links.open(
+      GoogleService.gmail,
+      key: key,
+      interactive: true,
+    );
+    await _api(session).profile();
+    await links.remember(session);
+    await db.writeSql(
+      db.sfSync,
+      '''
+       INSERT INTO sf_sync(id,account_id,since,until_date,senders,frequency)
+       VALUES(?,?,?,?,?,?)
+       ON CONFLICT(id) DO UPDATE SET account_id=excluded.account_id,since=excluded.since,
+         until_date=excluded.until_date,senders=excluded.senders,frequency=excluded.frequency,
+         next_page=NULL,cursor=NULL,last_error=NULL
+    ''',
+      [
+        session.key,
+        account,
+        filter.since?.toUtc().toIso8601String(),
+        filter.until?.toUtc().toIso8601String(),
+        filter.senders.join('\n'),
+        minutes,
+      ],
+    );
+    await links.updateJob(session.key, enabled: automatic, frequency: minutes);
+    return session.key;
+  });
+
+  static MailFilter filterFor(SfSyncData row) => MailFilter(
+    since: DateTime.tryParse(row.since ?? '')?.toLocal(),
+    until: DateTime.tryParse(row.untilDate ?? '')?.toLocal(),
+    senders: row.senders.split('\n'),
+  );
+
+  Future<MailProgress> refresh(
+    String key, {
+    bool interactive = false,
+    bool background = false,
+    String? retryId,
+    int pageLimit = 10,
+    Duration timeLimit = const Duration(minutes: 7),
+    void Function(MailProgress)? onProgress,
+  }) async {
+    final lease = CloudLock(db);
+    final timer = Stopwatch()..start();
+    try {
+      return await lease.run(() async {
+        final row = await links.link(key);
+        if (row == null ||
+            !key.startsWith('gmail:') ||
+            (background && row.enabled == 0)) {
+          throw const ServiceFailure('cancel');
+        }
+        final account = row.accountId;
+        if (account == null) throw const ServiceFailure('account');
+        final session = await links.open(
+          GoogleService.gmail,
+          key: key,
+          interactive: interactive,
+        );
+        final gmail = _api(session);
+        final filter = filterFor(row);
+        int imported = 0, review = 0, skipped = 0;
+        MailProgress counts(bool remaining) => (
+          imported: imported,
+          review: review,
+          skipped: skipped,
+          more: remaining,
+        );
+        final ledger = LedgerService(db);
+
+        Future<void> process(
+          String id, {
+          required bool searchHit,
+          String? retry,
+        }) async {
+          final old = await db.firstRow(
+            'SELECT id,state FROM sf_imports WHERE account_key=? AND message_id=?',
+            [key, id],
+          );
+          if (retry == null && old != null && old.data['state'] != 'failed') {
+            skipped++;
+            return;
+          }
+          String subject = '';
+          Future<void> record(String reason, {bool retryable = false}) async {
+            await lease.check();
+            await ledger.recordProblem(
+              source: DraftSource.gmail,
+              subject: subject,
+              reason: reason,
+              accountKey: key,
+              messageId: id,
+              retryable: retryable,
+            );
+            review++;
+          }
+
+          try {
+            final envelope = await gmail.envelope(id);
+            if (!filter.accepts(envelope, searchHit: searchHit)) {
+              skipped++;
+              return;
+            }
+            subject = envelope.subject;
+            if ((envelope.data['sizeEstimate'] as int? ?? 0) >
+                24 * 1024 * 1024) {
+              await record('too_large');
+              return;
+            }
+            final draft = await gmail.receipt(id, envelope, account);
+            await lease.check();
+            final result = await ledger.save(draft, reviewId: retry);
+            switch (result.state) {
+              case ImportState.imported:
+              case ImportState.linked:
+                imported++;
+              case ImportState.review:
+                review++;
+              default:
+                skipped++;
+            }
+          } on ServiceFailure catch (e) {
+            if (e.status == 404 || e.status == 410) {
+              skipped++;
+              return;
+            }
+            if (e.code == 'too_large') {
+              await record('too_large');
+              return;
+            }
+            if (e.code == 'cancel' ||
+                e.code == 'reauthorize' ||
+                e.status == 403 ||
+                e.status == 429)
+              rethrow;
+            if (subject.isNotEmpty) await record('network', retryable: true);
+            rethrow;
+          } on FormatException catch (e) {
+            await record(
+              e.message == 'account_date' || e.message == 'account'
+                  ? 'account'
+                  : 'unrecognized',
+            );
+          } on http.ClientException {
+            if (subject.isNotEmpty) await record('network', retryable: true);
+            rethrow;
+          }
+        }
+
+        if (retryId != null) {
+          final pending = await db.firstRow(
+            "SELECT message_id FROM sf_imports WHERE id=? AND account_key=? AND state IN ('review','failed')",
+            [retryId, key],
+          );
+          if (pending == null) throw const ServiceFailure('cancel');
+          await process(
+            pending.read<String>('message_id'),
+            searchHit: true,
+            retry: retryId,
+          );
+          return counts(false);
+        }
+
+        String? cursor = row.cursor;
+        String? page;
+        String? anchor;
+        final resume = row.nextPage;
+        if (resume != null) {
+          final progress = jsonDecode(resume) as MailJson;
+          page = progress['page'] as String?;
+          anchor = progress['anchor'] as String?;
+        }
+        int resets = 0;
+        for (int count = 0; count < pageLimit;) {
+          // Capture the history watermark before a full mailbox scan. Additions
+          // arriving on any later page are subsequently seen by history.list.
+          final initial = cursor == null;
+          if (initial) anchor ??= await gmail.profile();
+          MailJson data;
+          try {
+            data = initial
+                ? await gmail.find(filter, page)
+                : await gmail.history(cursor, page);
+          } on ServiceFailure catch (e) {
+            if (resets == 0 &&
+                ((e.status == 404 && !initial) ||
+                    (e.status == 400 && page != null))) {
+              resets++;
+              if (e.status == 404) cursor = null;
+              page = null;
+              anchor = null;
+              await db.writeSql(
+                db.sfSync,
+                'UPDATE sf_sync SET cursor=?,next_page=NULL WHERE id=?',
+                [cursor, key],
+              );
+              continue;
+            }
+            rethrow;
+          }
+          final ids = <String>{};
+          if (initial) {
+            for (final msg in data['messages'] as List? ?? const []) {
+              if (msg is! MailJson || msg['id'] is! String)
+                throw const ServiceFailure('bad_response');
+              ids.add(msg['id'] as String);
+            }
+          } else {
+            for (final item in data['history'] as List? ?? const []) {
+              for (final added in item['messagesAdded'] as List? ?? const []) {
+                final id = added['message']?['id'];
+                if (id is! String) throw const ServiceFailure('bad_response');
+                ids.add(id);
+              }
+            }
+          }
+
+          if (initial && page == null) {
+            await db.writeSql(
+              db.sfSync,
+              'UPDATE sf_sync SET next_page=? WHERE id=?',
+              [
+                jsonEncode({'anchor': anchor}),
+                key,
+              ],
+            );
+          }
+          for (final id in ids) {
+            if (timer.elapsed >= timeLimit) return counts(true);
+            await process(id, searchHit: initial);
+            onProgress?.call(counts(true));
+          }
+          await lease.check();
+          final next = data['nextPageToken'] as String?;
+          if (next == null) {
+            final watermark = GmailApi.historyId(
+              initial ? anchor : data['historyId'],
+            );
+            await db.writeSql(
+              db.sfSync,
+              'UPDATE sf_sync SET cursor=?,next_page=NULL,last_success=?,last_error=NULL WHERE id=?',
+              [watermark, utcNow(), key],
+            );
+            return counts(false);
+          }
+          if (next.isEmpty || next.length > 4096 || next == page)
+            throw const ServiceFailure('bad_response');
+          await db.writeSql(
+            db.sfSync,
+            'UPDATE sf_sync SET next_page=? WHERE id=?',
+            [
+              jsonEncode({'page': next, 'anchor': anchor}),
+              key,
+            ],
+          );
+          page = next;
+          count++;
+          if (timer.elapsed >= timeLimit) break;
+        }
+        return counts(true);
+      });
+    } catch (e) {
+      await links.error(key, e);
+      rethrow;
+    }
+  }
+}
