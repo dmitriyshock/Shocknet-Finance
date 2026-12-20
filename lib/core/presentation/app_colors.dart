@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Monekin brand color.
-const brandBlue = Color(0xFF0F3375);
+/// Default Shocknight accent on devices without dynamic colors.
+const brandBlue = Color(0xFF405DB0);
 
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({required this.colors});

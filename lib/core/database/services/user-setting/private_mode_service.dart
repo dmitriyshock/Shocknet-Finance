@@ -13,6 +13,7 @@ class PrivateModeService {
 
   final _privateModeController = BehaviorSubject<bool>();
   Stream<bool> get privateModeStream => _privateModeController.stream;
+  bool get hidden => _privateModeController.valueOrNull ?? false;
 
   void dispose() {
     _privateModeController.close();

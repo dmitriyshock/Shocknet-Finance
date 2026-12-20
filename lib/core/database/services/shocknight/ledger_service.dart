@@ -708,4 +708,221 @@ class LedgerService {
     }
     db.markTablesUpdated({db.sfItems, db.sfLedger, db.sfImports});
   });
+  Future<FinanceDraft> draftFor(String tx) async {
+    final r = await db.firstRow(
+      '''
+      SELECT t.*,l.receipt_id,l.source AS channel,l.merchant,l.inn,l.one_off,l.subscription,l.refund_of
+      FROM transactions t LEFT JOIN sf_ledger l ON l.tx=t.id
+      WHERE t.id=? AND t.type IN ('E','I','T') AND t.valueScale=100 AND t.intervalPeriod IS NULL
+    ''',
+      [tx],
+    );
+    if (r == null) throw const FormatException('missing_tx');
+    final amount = r.read<int>('valueMinor');
+    final kind = switch (r.data['type']) {
+      'I' => FlowKind.income,
+      'T' => FlowKind.transfer,
+      _ => amount < 0 ? FlowKind.expense : FlowKind.refund,
+    };
+    final receiptId = r.readNullable<String>('receipt_id');
+    final receipt = receiptId == null
+        ? null
+        : await db.firstRow('SELECT * FROM sf_receipts WHERE id=?', [
+            receiptId,
+          ]);
+    final lines = receiptId == null
+        ? const <LineItem>[]
+        : [
+            for (final v in await db.rows(
+              'SELECT * FROM sf_items WHERE receipt_id=? ORDER BY rowid',
+              [receiptId],
+            ))
+              LineItem(
+                name: v.read('name'),
+                normalizedName: v.read('normalized'),
+                totalMinor: v.read('total_minor'),
+                categoryId: v.readNullable('category_id'),
+                quantityMicros: v.readNullable('qty_micros'),
+                unit: v.readNullable('unit'),
+                priceMinor: v.readNullable('unit_minor'),
+                discountMinor: v.read('discount_minor'),
+              ),
+          ];
+    final payments = receiptId == null
+        ? const <Payment>[]
+        : [
+            for (final p in await db.rows(
+              'SELECT t.accountID,t.valueMinor FROM sf_ledger l JOIN transactions t ON t.id=l.tx WHERE l.receipt_id=? ORDER BY t.rowid',
+              [receiptId],
+            ))
+              Payment(p.read('accountID'), p.read<int>('valueMinor').abs()),
+          ];
+    return FinanceDraft(
+      merchant:
+          (receipt?.data['merchant'] ??
+                  r.data['title'] ??
+                  r.data['merchant'] ??
+                  '')
+              as String,
+      date: r.read<DateTime>('date').toLocal(),
+      totalMinor: receipt?.read<int>('total_minor') ?? amount.abs(),
+      kind: kind,
+      source:
+          DraftSource.values
+              .where((s) => s.name == r.data['channel'])
+              .firstOrNull ??
+          DraftSource.manual,
+      accountId: r.read('accountID'),
+      destinationId: r.readNullable('receivingAccountID'),
+      categoryId: r.readNullable('categoryID'),
+      notes: r.readNullable('notes'),
+      oneOff: r.data['one_off'] == 1,
+      subscription: r.data['subscription'] == 1,
+      refundOf: r.readNullable('refund_of'),
+      receipt: receipt != null,
+      items: lines,
+      payments: payments.length < 2 ? [] : payments,
+      fn: receipt?.readNullable('fn'),
+      fd: receipt?.readNullable('fd'),
+      fp: receipt?.readNullable('fp'),
+      inn:
+          receipt?.readNullable<String>('inn') ?? r.readNullable<String>('inn'),
+      paymentMethod: receipt?.readNullable('payment'),
+      discountMinor: receipt?.read<int>('discount_minor') ?? 0,
+    );
+  }
+
+  /// In-place update to preserve foreign keys, labels and strong claims.
+  /// A corrected document is never allowed to silently rewrite a bank split.
+  Future<void> updatePayment(
+    String tx,
+    FinanceDraft value, {
+    FinanceDraft? expected,
+  }) => db.transaction(() async {
+    final before = await draftFor(tx);
+    if (expected != null && jsonEncode(before) != jsonEncode(expected))
+      throw const FormatException('changed');
+    if (before.payments.isNotEmpty || value.payments.isNotEmpty)
+      throw const FormatException('split');
+    final d = (await CategoryMatcher.load(db)).classify(value);
+    d.validate(confirmed: true);
+    if (d.hasReceipt != before.hasReceipt ||
+        d.kind != before.kind ||
+        d.refundOf != before.refundOf ||
+        ((before.fiscal ||
+                before.source == DraftSource.bank ||
+                before.refundOf != null) &&
+            d.totalMinor != before.totalMinor))
+      throw const FormatException('linked');
+    if (d.totalMinor != before.totalMinor) {
+      final returns = await db.firstRow(
+        'SELECT 1 FROM sf_ledger WHERE refund_of=? LIMIT 1',
+        [tx],
+      );
+      if (returns != null) throw const FormatException('linked');
+    }
+    final account = d.accountId ?? before.accountId!;
+    await _validateAccount(
+      account,
+      d.date,
+      transfer: d.kind == FlowKind.transfer,
+    );
+    if (d.kind == FlowKind.transfer)
+      await _validateAccount(d.destinationId!, d.date, transfer: true);
+    await db.writeSql(
+      db.transactions,
+      '''
+      UPDATE transactions SET date=?,accountID=?,valueMinor=?,title=?,notes=?,categoryID=?,
+      receivingAccountID=?,valueInDestinyMinor=? WHERE id=?
+    ''',
+      [
+        d.date,
+        account,
+        d.signedMinor,
+        d.merchant,
+        d.notes,
+        d.categoryId,
+        d.kind == FlowKind.transfer ? d.destinationId : null,
+        d.kind == FlowKind.transfer ? d.totalMinor : null,
+        tx,
+      ],
+    );
+    await db.writeSql(
+      db.sfLedger,
+      '''
+      INSERT INTO sf_ledger(tx,source,merchant,kind,one_off,subscription) VALUES(?,?,?,?,?,?)
+      ON CONFLICT(tx) DO UPDATE SET merchant=excluded.merchant,one_off=excluded.one_off,subscription=excluded.subscription
+    ''',
+      [
+        tx,
+        before.source.name,
+        d.merchant,
+        d.kind.name,
+        d.oneOff,
+        d.subscription,
+      ],
+    );
+    if (d.categoryId != null)
+      await CategoryMatcher.remember(
+        db,
+        'merchant',
+        d.merchant,
+        before.categoryId,
+        d.categoryId!,
+      );
+    if (before.hasReceipt) {
+      final id = (await db.firstRow(
+        'SELECT receipt_id FROM sf_ledger WHERE tx=?',
+        [tx],
+      ))!.read<String>('receipt_id');
+      await db.writeSql(
+        db.sfReceipts,
+        '''
+        UPDATE sf_receipts SET merchant=?,purchased=?,total_minor=?,discount_minor=?,payment=?,verified=1 WHERE id=?
+      ''',
+        [
+          d.merchant,
+          d.date.toIso8601String(),
+          d.totalMinor,
+          d.discountMinor,
+          d.paymentMethod,
+          id,
+        ],
+      );
+      for (final line in d.items) {
+        final old = before.items
+            .where((item) => item.normalized == line.normalized)
+            .firstOrNull;
+        if (old != null && line.categoryId != null)
+          await CategoryMatcher.remember(
+            db,
+            'item',
+            line.name,
+            old.categoryId,
+            line.categoryId!,
+          );
+      }
+      if (jsonEncode(before.items) != jsonEncode(d.items) ||
+          before.totalMinor != d.totalMinor) {
+        await db.writeSql(
+          db.sfItems,
+          'DELETE FROM sf_items WHERE receipt_id=?',
+          [id],
+        );
+        await _items(id, d);
+      }
+    }
+  });
+
+  Future<void> removeReceipt(String id) => db.transaction(() async {
+    await db.writeSql(
+      db.transactions,
+      'DELETE FROM transactions WHERE id IN (SELECT tx FROM sf_ledger WHERE receipt_id=?)',
+      [id],
+    );
+    await db.writeSql(db.sfReceipts, 'DELETE FROM sf_receipts WHERE id=?', [
+      id,
+    ]);
+    db.markTablesUpdated({db.sfLedger, db.sfItems, db.sfClaims, db.sfImports});
+  });
 }
