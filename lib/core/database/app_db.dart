@@ -217,17 +217,13 @@ class AppDB extends _$AppDB {
           Logger.printDebug('Executing seeders... Populating the database...');
 
           try {
-            final initialDbSeedersStatements = [
-              settingsInitialSeedSQL,
-              appDataInitialSeedSQL(schemaVersion),
-            ];
-
-            for (final sqlStatement in initialDbSeedersStatements) {
-              await customStatement(sqlStatement);
-            }
-
-            await CategoryService.instance.initializeCategories();
-            await CurrencyService.instance.initializeCurrencies();
+            await transaction(() async {
+              await customStatement(settingsInitialSeedSQL);
+              await customStatement(appDataInitialSeedSQL(schemaVersion));
+              await CategoryService.instance.initializeCategories();
+              await CurrencyService.instance.initializeCurrencies();
+              await customStatement(startingAccounts);
+            });
 
             Logger.printDebug('Initial data correctly inserted!');
           } catch (e) {

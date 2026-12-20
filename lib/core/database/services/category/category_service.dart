@@ -8,7 +8,6 @@ import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/models/category/category.dart';
 import 'package:monekin/core/models/transaction/transaction_type.enum.dart';
 import 'package:monekin/core/utils/uuid.dart';
-import 'package:monekin/i18n/generated/translations.g.dart';
 
 class CategoryService {
   final AppDB db;
@@ -150,12 +149,7 @@ class CategoryService {
 
     dynamic json = jsonDecode(defaultCategories);
 
-    // The category initialization is done before the app language is set, so we need to trigger this:
-    String systemLang = AppLocaleUtils.findDeviceLocale().languageCode;
-
-    if (!AppLocaleUtils.supportedLocalesRaw.any((lang) => lang == systemLang)) {
-      systemLang = 'en';
-    }
+    const systemLang = 'ru';
 
     for (final category in json) {
       final parentCategoryID = category['id'] ?? generateUUID();

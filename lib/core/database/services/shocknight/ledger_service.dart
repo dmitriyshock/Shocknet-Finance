@@ -1,0 +1,711 @@
+import 'dart:convert';
+
+import 'package:monekin/core/database/app_db.dart';
+import 'package:monekin/core/models/imports/draft.dart';
+
+import 'category_matcher.dart';
+import 'deduplication.dart';
+import 'queries.dart';
+
+enum ImportAction { automatic, separate, link }
+
+enum ImportState { imported, linked, duplicate, review, ignored }
+
+typedef ImportResult = ({ImportState state, String? tx, String? reason});
+typedef BatchResult = ({String id, List<ImportResult> entries});
+
+/// All writers, including the mail worker, use a single transaction for
+/// payments, item allocations, strong identifiers and the audit trail.
+class LedgerService {
+  LedgerService(this.db) : dedup = Deduplication(db);
+  static final instance = LedgerService(AppDB.instance);
+  final AppDB db;
+  final Deduplication dedup;
+
+  Future<ImportResult> save(
+    FinanceDraft draft, {
+    ImportAction action = ImportAction.automatic,
+    bool confirmed = false,
+    String? linkTo,
+    String? reviewId,
+  }) async => (await saveBatch(
+    [draft],
+    confirmed: confirmed,
+    action: action,
+    linkTo: linkTo,
+    reviewId: reviewId,
+  )).entries.single;
+
+  Future<BatchResult> saveBatch(
+    List<FinanceDraft> drafts, {
+    bool confirmed = false,
+    ImportAction action = ImportAction.automatic,
+    String? linkTo,
+    String? reviewId,
+  }) async {
+    if (drafts.isEmpty ||
+        drafts.length > 10000 ||
+        (drafts.length > 1 && (reviewId != null || linkTo != null)) ||
+        (action != ImportAction.automatic && !confirmed) ||
+        (action == ImportAction.link && linkTo == null)) {
+      throw const FormatException('batch');
+    }
+    return db.transaction(() async {
+      final id = newId();
+      // Acquire the SQLite write lock before reading competing claims.
+      await db.writeSql(
+        db.sfBatches,
+        'INSERT INTO sf_batches(id,source,created) VALUES(?,?,?)',
+        [id, drafts.first.source.name, utcNow()],
+      );
+      final matcher = await CategoryMatcher.load(db);
+      final results = <ImportResult>[];
+      for (final raw in drafts) {
+        raw.validate(confirmed: true);
+        final classified = matcher.classify(raw);
+        results.add(
+          await _save(classified, id, confirmed, action, linkTo, reviewId),
+        );
+      }
+      return (id: id, entries: results);
+    });
+  }
+
+  Future<String> defaultAccount() async {
+    final account = await db.firstRow('''
+      SELECT id FROM accounts WHERE type='money' AND isSaving=0 AND currencyId='RUB' AND closingDate IS NULL
+      ORDER BY displayOrder,name LIMIT 1
+    ''');
+    if (account == null) throw const FormatException('account');
+    return account.read<String>('id');
+  }
+
+  Future<void> _validateAccount(
+    String id,
+    DateTime date, {
+    bool transfer = false,
+  }) async {
+    final row = await db.firstRow(
+      'SELECT date,closingDate,currencyId,isSaving,type FROM accounts WHERE id=?',
+      [id],
+    );
+    if (row == null ||
+        row.data['currencyId'] != 'RUB' ||
+        row.data['type'] != 'money' ||
+        (!transfer && row.data['isSaving'] == 1)) {
+      throw const FormatException('account');
+    }
+    final open = row.read<DateTime>('date').toLocal();
+    final close = row.readNullable<DateTime>('closingDate')?.toLocal();
+    if (date.isBefore(DateTime(open.year, open.month, open.day)) ||
+        (close != null &&
+            !date.isBefore(DateTime(close.year, close.month, close.day + 1)))) {
+      throw const FormatException('account_date');
+    }
+  }
+
+  Future<ImportResult> _save(
+    FinanceDraft original,
+    String batch,
+    bool confirmed,
+    ImportAction action,
+    String? linkTo,
+    String? reviewId,
+  ) async {
+    var d = original;
+    if (reviewId != null) {
+      final pending = await db.firstRow(
+        "SELECT * FROM sf_imports WHERE id=? AND state IN ('review','failed')",
+        [reviewId],
+      );
+      if (pending == null) throw const FormatException('review_closed');
+      d = d.copyWith(
+        gmailAccount: pending.readNullable<String>('account_key'),
+        messageId: pending.readNullable<String>('message_id'),
+      );
+    } else if (d.messageId != null) {
+      final seen = await db.firstRow(
+        'SELECT tx,state FROM sf_imports WHERE account_key=? AND message_id=?',
+        [d.gmailAccount, d.messageId],
+      );
+      if (seen != null && seen.data['state'] != 'failed') {
+        return (
+          state: ImportState.duplicate,
+          tx: seen.readNullable<String>('tx'),
+          reason: 'message_id',
+        );
+      }
+    }
+    final account =
+        d.payments.firstOrNull?.accountId ??
+        d.accountId ??
+        await defaultAccount();
+    d = d.copyWith(accountId: account);
+    final payments = d.payments.isEmpty
+        ? [Payment(account, d.totalMinor)]
+        : d.payments;
+    Future<ImportResult> review(String reason, [String? tx]) async {
+      await _history(
+        d,
+        batch,
+        'review',
+        candidate: tx,
+        reason: reason,
+        reviewId: reviewId,
+      );
+      return (state: ImportState.review, tx: tx, reason: reason);
+    }
+
+    final check = await dedup.check(d, account);
+    if (check.type == MatchType.conflict) {
+      return review(check.reason!, check.tx);
+    }
+    if (check.type == MatchType.identical) {
+      final tx = check.tx!;
+      final upgraded =
+          !d.ambiguousTotal &&
+          (!d.needsReview || confirmed) &&
+          await _enrich(tx, d, batch, confirmed, onlyMatching: true);
+      await _claim(d, account, tx, batch);
+      await _history(
+        d,
+        batch,
+        upgraded ? 'imported' : 'duplicate',
+        tx: tx,
+        reason: upgraded ? 'enriched' : check.reason,
+        reviewId: reviewId,
+      );
+      return (
+        state: upgraded ? ImportState.linked : ImportState.duplicate,
+        tx: tx,
+        reason: upgraded ? 'enriched' : check.reason,
+      );
+    }
+    if (!confirmed && (d.needsReview || d.ambiguousTotal)) {
+      return review(d.ambiguousTotal ? 'amount' : 'uncertain', check.tx);
+    }
+    if (d.categoryId == null && d.kind != FlowKind.transfer) {
+      return review('category');
+    }
+    if (d.kind == FlowKind.transfer && d.destinationId == account) {
+      throw const FormatException('transfer');
+    }
+    for (final p in payments) {
+      await _validateAccount(
+        p.accountId,
+        d.date,
+        transfer: d.kind == FlowKind.transfer,
+      );
+    }
+    if (d.kind == FlowKind.transfer) {
+      await _validateAccount(d.destinationId!, d.date, transfer: true);
+    }
+    if (d.refundOf != null) {
+      if (d.kind != FlowKind.refund) throw const FormatException('refund');
+      final sale = await db.firstRow(
+        '''
+        SELECT t.valueMinor,t.categoryID,
+          (SELECT COALESCE(SUM(t2.valueMinor),0) FROM sf_ledger l JOIN transactions t2 ON t2.id=l.tx WHERE l.refund_of=t.id) AS returned
+        FROM transactions t JOIN accounts a ON t.accountID=a.id
+        WHERE t.id=? AND t.type='E' AND t.valueMinor<0 AND a.currencyId='RUB'
+      ''',
+        [d.refundOf],
+      );
+      if (sale == null ||
+          d.totalMinor + sale.read<int>('returned') >
+              -sale.read<int>('valueMinor')) {
+        throw const FormatException('refund_excess');
+      }
+      if (d.items.isEmpty) {
+        d = d.copyWith(categoryId: sale.readNullable<String>('categoryID'));
+      }
+    }
+
+    if (action == ImportAction.automatic && check.type == MatchType.possible) {
+      return review(check.reason!, check.tx);
+    }
+    if (action == ImportAction.link ||
+        (check.type == MatchType.attach && action != ImportAction.separate)) {
+      final target = linkTo ?? check.tx!;
+      if (payments.length != 1) return review('split', target);
+      final canLink = await db.firstRow(
+        '''
+        SELECT t.id,l.receipt_id,r.fn,r.fd,r.fp FROM transactions t
+        LEFT JOIN sf_ledger l ON l.tx=t.id
+        LEFT JOIN sf_receipts r ON r.id=l.receipt_id
+        JOIN accounts a ON a.id=t.accountID
+        WHERE t.id=? AND a.currencyId='RUB' AND t.valueMinor=? AND t.type=? AND t.valueScale=100
+          AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('V','P'))
+      ''',
+        [target, d.signedMinor, Deduplication.dbKind(d.kind)],
+      );
+      if (canLink == null || Deduplication.differentFiscal(d, canLink)) {
+        throw const FormatException('link');
+      }
+      await _enrich(target, d, batch, confirmed);
+      await _claim(d, account, target, batch);
+      await _history(
+        d,
+        batch,
+        'imported',
+        tx: target,
+        reason: 'linked',
+        reviewId: reviewId,
+      );
+      return (state: ImportState.linked, tx: target, reason: 'linked');
+    }
+
+    final targets = <String?>[];
+    for (final p in payments) {
+      if (payments.length > 1 && action == ImportAction.automatic) {
+        final one = await dedup.check(
+          d.copyWith(totalMinor: p.amountMinor, accountId: p.accountId),
+          p.accountId,
+          partial: true,
+        );
+        if (one.type == MatchType.possible) return review('split', one.tx);
+        targets.add(one.type == MatchType.attach ? one.tx : null);
+      } else {
+        targets.add(null);
+      }
+    }
+    final receiptId = d.hasReceipt
+        ? await _addReceipt(d, batch, confirmed)
+        : null;
+    final ids = <String>[];
+    for (final (i, p) in payments.indexed) {
+      if (targets[i] != null) {
+        final target = targets[i]!;
+        await db.writeSql(
+          db.sfLedger,
+          'UPDATE sf_ledger SET receipt_id=?,inn=COALESCE(inn,?) WHERE tx=?',
+          [receiptId, d.inn, target],
+        );
+        ids.add(target);
+      } else {
+        ids.add(await _addPayment(d, p, batch, receiptId));
+      }
+    }
+    await _claim(d, account, ids.first, batch);
+    await _history(d, batch, 'imported', tx: ids.first, reviewId: reviewId);
+    return (state: ImportState.imported, tx: ids.first, reason: null);
+  }
+
+  Future<String> _addPayment(
+    FinanceDraft d,
+    Payment p,
+    String batch,
+    String? receiptId,
+  ) async {
+    final tx = newId();
+    final transfer = d.kind == FlowKind.transfer;
+    await db.writeSql(
+      db.transactions,
+      '''
+      INSERT INTO transactions(id,date,accountID,valueMinor,valueScale,title,notes,type,categoryID,receivingAccountID,valueInDestinyMinor,valueInDestinyScale)
+      VALUES(?,?,?,?,100,?,?,?,?,?,?,100)
+    ''',
+      [
+        tx,
+        d.date,
+        p.accountId,
+        d.kind == FlowKind.expense ? -p.amountMinor : p.amountMinor,
+        d.merchant.trim(),
+        d.notes,
+        Deduplication.dbKind(d.kind),
+        transfer ? null : d.categoryId,
+        transfer ? d.destinationId : null,
+        transfer ? p.amountMinor : null,
+      ],
+    );
+    await db.writeSql(
+      db.sfLedger,
+      '''
+      INSERT INTO sf_ledger(tx,receipt_id,source,merchant,inn,kind,one_off,subscription,refund_of,batch_id)
+      VALUES(?,?,?,?,?,?,?,?,?,?)
+    ''',
+      [
+        tx,
+        receiptId,
+        d.source.name,
+        d.merchant.trim(),
+        d.inn,
+        d.kind.name,
+        d.oneOff,
+        d.subscription,
+        d.refundOf,
+        batch,
+      ],
+    );
+    return tx;
+  }
+
+  Future<String> _addReceipt(
+    FinanceDraft d,
+    String batch,
+    bool verified,
+  ) async {
+    final id = newId();
+    await db.writeSql(
+      db.sfReceipts,
+      '''
+      INSERT INTO sf_receipts(id,merchant,purchased,inn,total_minor,discount_minor,payment,fn,fd,fp,source,currency,refund,original_id,batch_id,verified)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT receipt_id FROM sf_ledger WHERE tx=?),?,?)
+    ''',
+      [
+        id,
+        d.merchant,
+        d.date.toIso8601String(),
+        d.inn,
+        d.totalMinor,
+        d.discountMinor,
+        d.paymentMethod,
+        d.fn,
+        d.fd,
+        d.fp,
+        d.source.name,
+        d.currency,
+        d.kind == FlowKind.refund,
+        d.refundOf,
+        batch,
+        verified,
+      ],
+    );
+    await _items(id, d);
+    return id;
+  }
+
+  Future<void> _items(String receiptId, FinanceDraft d) async {
+    if (d.items.isEmpty) return;
+    final actual = MinorUnits.allocate(
+      d.totalMinor,
+      d.items.map((item) => item.totalMinor).toList(),
+    );
+    for (final (i, item) in d.items.indexed) {
+      await db.writeSql(
+        db.sfItems,
+        '''
+        INSERT INTO sf_items(id,receipt_id,name,normalized,qty_micros,unit,unit_minor,total_minor,discount_minor,allocated_minor,category_id)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?)
+      ''',
+        [
+          newId(),
+          receiptId,
+          item.name,
+          item.normalized,
+          item.quantityMicros,
+          item.unit,
+          item.priceMinor,
+          item.totalMinor,
+          item.discountMinor,
+          actual[i],
+          item.categoryId ?? d.categoryId,
+        ],
+      );
+    }
+  }
+
+  Future<bool> _enrich(
+    String tx,
+    FinanceDraft d,
+    String batch,
+    bool confirmed, {
+    bool onlyMatching = false,
+  }) async {
+    if (!d.hasReceipt) return false;
+    final row = await db.firstRow(
+      '''
+      SELECT l.receipt_id,r.total_minor,r.fn,r.fd,r.fp,
+        EXISTS(SELECT 1 FROM sf_items i WHERE i.receipt_id=l.receipt_id) AS detailed
+      FROM transactions t LEFT JOIN sf_ledger l ON l.tx=t.id
+      LEFT JOIN sf_receipts r ON r.id=l.receipt_id WHERE t.id=?
+    ''',
+      [tx],
+    );
+    if (row == null || Deduplication.differentFiscal(d, row)) {
+      throw const FormatException('link');
+    }
+    final receiptId = row.readNullable<String>('receipt_id');
+    if (receiptId == null) {
+      final fresh = await _addReceipt(d, batch, confirmed);
+      await db.writeSql(
+        db.sfLedger,
+        '''
+        INSERT INTO sf_ledger(tx,receipt_id,source,merchant,inn,kind) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(tx) DO UPDATE SET receipt_id=excluded.receipt_id,inn=COALESCE(sf_ledger.inn,excluded.inn)
+      ''',
+        [tx, fresh, 'manual', d.merchant, d.inn, d.kind.name],
+      );
+      return true;
+    }
+    if (row.data['total_minor'] != d.totalMinor ||
+        (onlyMatching && !d.fiscal)) {
+      return false;
+    }
+    final newItems = row.data['detailed'] == 0 && d.items.isNotEmpty;
+    final newId = d.fiscal && row.data['fn'] == null;
+    if (newItems || newId) {
+      await db.writeSql(
+        db.sfReceipts,
+        '''
+        UPDATE sf_receipts SET merchant=?,inn=COALESCE(inn,?),fn=COALESCE(fn,?),fd=COALESCE(fd,?),
+          fp=COALESCE(fp,?), payment=COALESCE(payment,?),discount_minor=MAX(discount_minor,?) WHERE id=?
+      ''',
+        [
+          d.merchant,
+          d.inn,
+          d.fn,
+          d.fd,
+          d.fp,
+          d.paymentMethod,
+          d.discountMinor,
+          receiptId,
+        ],
+      );
+      if (newItems) await _items(receiptId, d);
+    }
+    return newItems || newId;
+  }
+
+  Future<void> _claim(
+    FinanceDraft d,
+    String account,
+    String tx,
+    String batch,
+  ) async {
+    for (final key in d.claims(account)) {
+      await db.writeSql(
+        db.sfClaims,
+        'INSERT INTO sf_claims(fingerprint,tx,batch_id) VALUES(?,?,?) ON CONFLICT(fingerprint) DO NOTHING',
+        [key, tx, batch],
+      );
+      final owner = await db.firstRow(
+        'SELECT tx FROM sf_claims WHERE fingerprint=?',
+        [key],
+      );
+      if (owner?.data['tx'] != tx) {
+        throw const FormatException('conflicting_ids');
+      }
+    }
+  }
+
+  Future<void> _history(
+    FinanceDraft d,
+    String batch,
+    String state, {
+    String? tx,
+    String? candidate,
+    String? reason,
+    String? reviewId,
+  }) async {
+    final id = reviewId ?? newId();
+    if (reviewId != null) {
+      await db.writeSql(
+        db.sfImports,
+        "DELETE FROM sf_imports WHERE id=? AND state IN ('review','failed')",
+        [id],
+      );
+    }
+    final payload = state == 'review'
+        ? jsonEncode(d)
+        : d.source == DraftSource.bank &&
+              tx != null &&
+              state == 'imported' &&
+              reason == null
+        ? await _checksum(tx)
+        : null;
+    await db.writeSql(
+      db.sfImports,
+      '''
+      INSERT INTO sf_imports(id,source,account_key,message_id,created,subject,reason,state,payload,tx,candidate,batch_id)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(account_key,message_id) WHERE account_key IS NOT NULL AND message_id IS NOT NULL
+      DO UPDATE SET created=excluded.created,subject=excluded.subject,reason=excluded.reason,state=excluded.state,
+         payload=excluded.payload,tx=excluded.tx,candidate=excluded.candidate,batch_id=excluded.batch_id WHERE sf_imports.state IN ('failed','undone')
+    ''',
+      [
+        id,
+        d.source.name,
+        d.gmailAccount,
+        d.messageId,
+        utcNow(),
+        d.merchant,
+        reason,
+        state,
+        payload,
+        tx,
+        candidate,
+        batch,
+      ],
+    );
+  }
+
+  Future<void> recordProblem({
+    required DraftSource source,
+    required String subject,
+    required String reason,
+    String? accountKey,
+    String? messageId,
+    bool retryable = false,
+  }) async {
+    final safe = subject
+        .replaceAll(RegExp(r'[\x00-\x1f\u202a-\u202e\u2066-\u2069]'), ' ')
+        .trim();
+    await db.writeSql(
+      db.sfImports,
+      '''
+      INSERT INTO sf_imports(id,source,account_key,message_id,created,subject,reason,state)
+      VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(account_key,message_id) WHERE account_key IS NOT NULL AND message_id IS NOT NULL
+      DO UPDATE SET state=excluded.state,reason=excluded.reason,created=excluded.created WHERE sf_imports.state='failed'
+    ''',
+      [
+        newId(),
+        source.name,
+        accountKey,
+        messageId,
+        utcNow(),
+        safe.length > 200 ? safe.substring(0, 200) : safe,
+        reason,
+        retryable ? 'failed' : 'review',
+      ],
+    );
+  }
+
+  Future<void> dismiss(String id) async {
+    await db.writeSql(
+      db.sfImports,
+      "UPDATE sf_imports SET state='ignored',payload=NULL WHERE id=? AND state IN ('review','failed')",
+      [id],
+    );
+  }
+
+  Future<void> setItemCategory(String id, String categoryId) =>
+      db.transaction(() async {
+        final row = await db.firstRow(
+          'SELECT normalized,category_id FROM sf_items WHERE id=?',
+          [id],
+        );
+        if (row == null) throw const FormatException('missing_item');
+        await CategoryMatcher.remember(
+          db,
+          'item',
+          row.read<String>('normalized'),
+          row.readNullable<String>('category_id'),
+          categoryId,
+        );
+        await db.writeSql(
+          db.sfItems,
+          'UPDATE sf_items SET category_id=? WHERE id=?',
+          [categoryId, id],
+        );
+      });
+
+  Future<void> categorize(String tx, String categoryId) => db.transaction(
+    () async {
+      final row = await db.firstRow(
+        "SELECT title,categoryID,type FROM transactions WHERE id=? AND type IN ('E','I')",
+        [tx],
+      );
+      if (row == null) throw const FormatException('missing_tx');
+      final kind = row.data['type'] == 'I' ? FlowKind.income : FlowKind.expense;
+      if (!(await CategoryMatcher.load(db)).allowed(categoryId, kind)) {
+        throw const FormatException('category');
+      }
+      await CategoryMatcher.remember(
+        db,
+        'merchant',
+        row.readNullable<String>('title') ?? '',
+        row.readNullable<String>('categoryID'),
+        categoryId,
+      );
+      await db.writeSql(
+        db.transactions,
+        'UPDATE transactions SET categoryID=? WHERE id=?',
+        [categoryId, tx],
+      );
+    },
+  );
+
+  Future<String> _checksum(String tx) async {
+    final row = await db.firstRow(
+      'SELECT t.*,l.one_off,l.subscription,l.receipt_id AS link FROM transactions t JOIN sf_ledger l ON t.id=l.tx WHERE t.id=?',
+      [tx],
+    );
+    if (row == null) throw const FormatException('missing_tx');
+    return digestBytes(utf8.encode(jsonEncode(row.data)));
+  }
+
+  /// Refuse to undo a statement if that would destroy a later edit, linked
+  /// document, allocation, tag or refund. No partial undo is committed.
+  Future<int> undoStatement(String id) => db.transaction(() async {
+    final n = await db.writeSql(
+      db.sfBatches,
+      "UPDATE sf_batches SET undone=1 WHERE id=? AND source='bank' AND undone=0",
+      [id],
+    );
+    if (n != 1) throw const FormatException('batch');
+    final entries = await db.rows(
+      '''
+      SELECT l.tx,i.payload,
+        EXISTS(SELECT 1 FROM sf_ledger x WHERE x.refund_of=l.tx) OR
+        EXISTS(SELECT 1 FROM transactionTags x WHERE x.transactionID=l.tx) OR
+        EXISTS(SELECT 1 FROM sf_claims x WHERE x.tx=l.tx AND x.batch_id!=?) AS changed
+      FROM sf_ledger l LEFT JOIN sf_imports i ON i.tx=l.tx AND l.batch_id=i.batch_id AND i.state='imported'
+      WHERE l.batch_id=?
+    ''',
+      [id, id],
+    );
+    for (final row in entries) {
+      final tx = row.read<String>('tx');
+      if (row.data['changed'] == 1 ||
+          row.data['payload'] != await _checksum(tx)) {
+        throw const FormatException('batch_changed');
+      }
+    }
+    await db.writeSql(db.sfClaims, 'DELETE FROM sf_claims WHERE batch_id=?', [
+      id,
+    ]);
+    await db.writeSql(
+      db.sfImports,
+      "UPDATE sf_imports SET state='undone',payload=NULL WHERE batch_id=?",
+      [id],
+    );
+    await db.writeSql(
+      db.transactions,
+      'DELETE FROM transactions WHERE id IN (SELECT tx FROM sf_ledger WHERE batch_id=?)',
+      [id],
+    );
+    await db.writeSql(
+      db.sfReceipts,
+      'DELETE FROM sf_receipts WHERE batch_id=? AND NOT EXISTS(SELECT 1 FROM sf_ledger WHERE receipt_id=sf_receipts.id)',
+      [id],
+    );
+    db.markTablesUpdated({db.sfItems, db.sfLedger});
+    return entries.length;
+  });
+
+  Future<void> removePayment(String tx) => db.transaction(() async {
+    final link = await db.firstRow(
+      'SELECT receipt_id FROM sf_ledger WHERE tx=?',
+      [tx],
+    );
+    final receipt = link?.data['receipt_id'];
+    if (receipt != null) {
+      final linked = await db.rows(
+        'SELECT tx FROM sf_ledger WHERE receipt_id=?',
+        [receipt],
+      );
+      if (linked.length > 1) throw const FormatException('split');
+    }
+    await db.writeSql(db.transactions, 'DELETE FROM transactions WHERE id=?', [
+      tx,
+    ]);
+    if (receipt != null) {
+      await db.writeSql(db.sfReceipts, 'DELETE FROM sf_receipts WHERE id=?', [
+        receipt,
+      ]);
+    }
+    db.markTablesUpdated({db.sfItems, db.sfLedger, db.sfImports});
+  });
+}

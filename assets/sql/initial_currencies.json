@@ -4,150 +4,199 @@
     "names": {
       "en": "UAE Dirham",
       "es": "Dírham de los Emiratos Árabes Unidos",
-      "it": "Dirham EAU"
+      "it": "Dirham EAU",
+      "ru": "Дирхам ОАЭ"
     },
     "symbol": "dh",
-    "countryCodes": ["AE"]
+    "countryCodes": [
+      "AE"
+    ]
   },
   {
     "code": "AFN",
     "names": {
       "en": "Afghani",
       "es": "Afgani",
-      "it": "Afghani"
+      "it": "Afghani",
+      "ru": "Афгани"
     },
     "symbol": "Af.",
-    "countryCodes": ["AF"]
+    "countryCodes": [
+      "AF"
+    ]
   },
   {
     "code": "ALL",
     "names": {
       "en": "Lek",
       "es": "Lek",
-      "it": "Lek"
+      "it": "Lek",
+      "ru": "Албанский лек"
     },
     "symbol": "Lek",
-    "countryCodes": ["AL"]
+    "countryCodes": [
+      "AL"
+    ]
   },
   {
     "code": "AMD",
     "names": {
       "en": "Armenian Dram",
       "es": "Dram armenio",
-      "it": "Armenian Dram"
+      "it": "Armenian Dram",
+      "ru": "Армянский драм"
     },
     "symbol": "Dram",
-    "countryCodes": ["AM"]
+    "countryCodes": [
+      "AM"
+    ]
   },
   {
     "code": "ANG",
     "names": {
       "en": "Netherlands Antillian Guilder",
       "es": "Florín antillano neerlandés",
-      "it": "Fiorino"
+      "it": "Fiorino",
+      "ru": "Нидерландский антильский гульден"
     },
     "symbol": "ƒ",
-    "countryCodes": ["CW", "SX"]
+    "countryCodes": [
+      "CW",
+      "SX"
+    ]
   },
   {
     "code": "AOA",
     "names": {
       "en": "Kwanza",
       "es": "Kwanza",
-      "it": "Kwanza"
+      "it": "Kwanza",
+      "ru": "Ангольская кванза"
     },
     "symbol": "Kz",
-    "countryCodes": ["AO"]
+    "countryCodes": [
+      "AO"
+    ]
   },
   {
     "code": "ARS",
     "names": {
       "en": "Argentine Peso",
       "es": "Peso argentino",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Аргентинский песо"
     },
     "symbol": "$",
-    "countryCodes": ["AR"]
+    "countryCodes": [
+      "AR"
+    ]
   },
   {
     "code": "AUD",
     "names": {
       "en": "Australian Dollar",
       "es": "Dólar australiano",
-      "it": "Dollaro australiano"
+      "it": "Dollaro australiano",
+      "ru": "Австралийский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["AU", "KI", "NR", "TV"]
+    "countryCodes": [
+      "AU",
+      "KI",
+      "NR",
+      "TV"
+    ]
   },
   {
     "code": "AWG",
     "names": {
       "en": "Aruban Guilder",
       "es": "Florín arubeño",
-      "it": "Fiorino"
+      "it": "Fiorino",
+      "ru": "Арубанский флорин"
     },
     "symbol": "Afl.",
-    "countryCodes": ["AW"]
+    "countryCodes": [
+      "AW"
+    ]
   },
   {
     "code": "AZN",
     "names": {
       "en": "Azerbaijanian Manat",
       "es": "Manat azerbaiyano",
-      "it": "Manat"
+      "it": "Manat",
+      "ru": "Азербайджанский манат"
     },
     "symbol": "man.",
-    "countryCodes": ["AZ"]
+    "countryCodes": [
+      "AZ"
+    ]
   },
   {
     "code": "BAM",
     "names": {
       "en": "Convertible Marks",
       "es": "Marco convertible",
-      "it": "Marco"
+      "it": "Marco",
+      "ru": "Конвертируемая марка Боснии и Герцеговины"
     },
     "symbol": "KM",
-    "countryCodes": ["BA"]
+    "countryCodes": [
+      "BA"
+    ]
   },
   {
     "code": "BBD",
     "names": {
       "en": "Barbados Dollar",
       "es": "Dólar de Barbados",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Барбадосский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["BB"]
+    "countryCodes": [
+      "BB"
+    ]
   },
   {
     "code": "BDT",
     "names": {
       "en": "Taka",
       "es": "Taka",
-      "it": "Taka"
+      "it": "Taka",
+      "ru": "Бангладешская така"
     },
     "symbol": "৳",
-    "countryCodes": ["BD"]
+    "countryCodes": [
+      "BD"
+    ]
   },
   {
     "code": "BGN",
     "names": {
       "en": "Bulgarian Lev",
       "es": "Lev búlgaro",
-      "it": "Lev"
+      "it": "Lev",
+      "ru": "Болгарский лев"
     },
     "symbol": "lev",
-    "countryCodes": ["BG"]
+    "countryCodes": [
+      "BG"
+    ]
   },
   {
     "code": "BHD",
     "names": {
       "en": "Bahraini Dinar",
       "es": "Dinar bareiní",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Бахрейнский динар"
     },
     "symbol": "din",
-    "countryCodes": ["BH"],
+    "countryCodes": [
+      "BH"
+    ],
     "decimalPlaces": 3
   },
   {
@@ -155,10 +204,13 @@
     "names": {
       "en": "Burundi Franc",
       "es": "Franco de Burundi",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Бурундийский франк"
     },
     "symbol": "FBu",
-    "countryCodes": ["BI"],
+    "countryCodes": [
+      "BI"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -166,44 +218,59 @@
     "names": {
       "en": "Brunei Dollar",
       "es": "Dólar de Brunéi",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Брунейский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["BN"]
+    "countryCodes": [
+      "BN"
+    ]
   },
   {
     "code": "BOB",
     "names": {
       "en": "Boliviano",
       "es": "Boliviano",
-      "it": "Boliviano"
+      "it": "Boliviano",
+      "ru": "Боливийский боливиано"
     },
     "symbol": "Bs",
-    "countryCodes": ["BO"]
+    "countryCodes": [
+      "BO"
+    ]
   },
   {
     "code": "BRL",
     "names": {
       "en": "Brazilian Real",
       "es": "Real brasileño",
-      "it": "Real brasiliano"
+      "it": "Real brasiliano",
+      "ru": "Бразильский реал"
     },
     "symbol": "R$",
-    "countryCodes": ["BR"]
+    "countryCodes": [
+      "BR"
+    ]
   },
   {
     "code": "BSD",
     "names": {
       "en": "Bahamian Dollar",
       "es": "Dólar bahameño",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Багамский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["BS"]
+    "countryCodes": [
+      "BS"
+    ]
   },
   {
     "code": "BTC",
-    "names": { "en": "Bitcoin" },
+    "names": {
+      "en": "Bitcoin",
+      "ru": "Биткоин"
+    },
     "symbol": "₿",
     "countryCodes": [],
     "decimalPlaces": 6,
@@ -214,79 +281,104 @@
     "names": {
       "en": "Ngultrum",
       "es": "Ngultrum",
-      "it": "Ngultrum"
+      "it": "Ngultrum",
+      "ru": "Бутанский нгултрум"
     },
     "symbol": "Nu.",
-    "countryCodes": ["BT"]
+    "countryCodes": [
+      "BT"
+    ]
   },
   {
     "code": "BWP",
     "names": {
       "en": "Pula",
       "es": "Pula",
-      "it": "Pula"
+      "it": "Pula",
+      "ru": "Ботсванская пула"
     },
     "symbol": "P",
-    "countryCodes": ["BW"]
+    "countryCodes": [
+      "BW"
+    ]
   },
   {
     "code": "BYR",
     "names": {
       "en": "Belarussian Ruble",
-      "it": "Rublo"
+      "it": "Rublo",
+      "ru": "Белорусский рубль (2000–2016)"
     },
     "symbol": "BYR",
-    "countryCodes": ["BY"]
+    "countryCodes": [
+      "BY"
+    ]
   },
   {
     "code": "BZD",
     "names": {
       "en": "Belize Dollar",
       "es": "Dólar beliceño",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Белизский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["BZ"]
+    "countryCodes": [
+      "BZ"
+    ]
   },
   {
     "code": "CAD",
     "names": {
       "en": "Canadian Dollar",
       "es": "Dólar canadiense",
-      "it": "Dollaro canadese"
+      "it": "Dollaro canadese",
+      "ru": "Канадский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["CA"]
+    "countryCodes": [
+      "CA"
+    ]
   },
   {
     "code": "CDF",
     "names": {
       "en": "Congolese Franc",
       "es": "Franco congoleño",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Конголезский франк"
     },
     "symbol": "FrCD",
-    "countryCodes": ["CD"]
+    "countryCodes": [
+      "CD"
+    ]
   },
   {
     "code": "CHF",
     "names": {
       "en": "Swiss Franc",
       "es": "Franco suizo",
-      "it": "Franco svizzero"
+      "it": "Franco svizzero",
+      "ru": "Швейцарский франк"
     },
     "symbol": "CHF",
-    "countryCodes": ["CH", "LI"]
+    "countryCodes": [
+      "CH",
+      "LI"
+    ]
   },
   {
     "code": "CLP",
     "names": {
       "en": "Chilean Peso",
       "es": "Peso chileno",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Чилийский песо"
     },
     "symbol": "$",
-    "countryCodes": ["CL"],
+    "countryCodes": [
+      "CL"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -294,70 +386,91 @@
     "names": {
       "en": "Chinese Yuan",
       "es": "Yuan chino",
-      "it": "Yuan"
+      "it": "Yuan",
+      "ru": "Китайский юань"
     },
     "symbol": "¥",
-    "countryCodes": ["CN"]
+    "countryCodes": [
+      "CN"
+    ]
   },
   {
     "code": "COP",
     "names": {
       "en": "Colombian Peso",
       "es": "Peso colombiano",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Колумбийский песо"
     },
     "symbol": "$",
-    "countryCodes": ["CO"]
+    "countryCodes": [
+      "CO"
+    ]
   },
   {
     "code": "CRC",
     "names": {
       "en": "Costa Rican Colon",
       "es": "Colón costarricense",
-      "it": "Costa Rican Colon"
+      "it": "Costa Rican Colon",
+      "ru": "Костариканский колон"
     },
     "symbol": "₡",
-    "countryCodes": ["CR"]
+    "countryCodes": [
+      "CR"
+    ]
   },
   {
     "code": "CUP",
     "names": {
       "en": "Cuban Peso",
       "es": "Peso cubano",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Кубинский песо"
     },
     "symbol": "$",
-    "countryCodes": ["CU"]
+    "countryCodes": [
+      "CU"
+    ]
   },
   {
     "code": "CVE",
     "names": {
       "en": "Cape Verde Escudo",
       "es": "Escudo caboverdiano",
-      "it": "Cape Verde Escudo"
+      "it": "Cape Verde Escudo",
+      "ru": "Эскудо Кабо-Верде"
     },
     "symbol": "CVE",
-    "countryCodes": ["CV"]
+    "countryCodes": [
+      "CV"
+    ]
   },
   {
     "code": "CZK",
     "names": {
       "en": "Czech Koruna",
       "es": "Corona checa",
-      "it": "Corona"
+      "it": "Corona",
+      "ru": "Чешская крона"
     },
     "symbol": "Kč",
-    "countryCodes": ["CZ"]
+    "countryCodes": [
+      "CZ"
+    ]
   },
   {
     "code": "DJF",
     "names": {
       "en": "Djibouti Franc",
       "es": "Franco yibutiano",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Франк Джибути"
     },
     "symbol": "Fdj",
-    "countryCodes": ["DJ"],
+    "countryCodes": [
+      "DJ"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -365,64 +478,87 @@
     "names": {
       "en": "Danish Krone",
       "es": "Corona danesa",
-      "it": "Corona"
+      "it": "Corona",
+      "ru": "Датская крона"
     },
     "symbol": "kr",
-    "countryCodes": ["DK", "FO", "GL"]
+    "countryCodes": [
+      "DK",
+      "FO",
+      "GL"
+    ]
   },
   {
     "code": "DOP",
     "names": {
       "en": "Dominican Peso",
       "es": "Peso dominicano",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Доминиканский песо"
     },
     "symbol": "$",
-    "countryCodes": ["DO"]
+    "countryCodes": [
+      "DO"
+    ]
   },
   {
     "code": "DZD",
     "names": {
       "en": "Algerian Dinar",
       "es": "Dinar argelino",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Алжирский динар"
     },
     "symbol": "din",
-    "countryCodes": ["DZ"]
+    "countryCodes": [
+      "DZ"
+    ]
   },
   {
     "code": "EGP",
     "names": {
       "en": "Egyptian Pound",
       "es": "Libra egipcia",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Египетский фунт"
     },
     "symbol": "E£",
-    "countryCodes": ["EG"]
+    "countryCodes": [
+      "EG"
+    ]
   },
   {
     "code": "ERN",
     "names": {
       "en": "Nakfa",
       "es": "Nakfa",
-      "it": "Nakfa"
+      "it": "Nakfa",
+      "ru": "Эритрейская накфа"
     },
     "symbol": "Nfk",
-    "countryCodes": ["ER"]
+    "countryCodes": [
+      "ER"
+    ]
   },
   {
     "code": "ETB",
     "names": {
       "en": "Ethiopian Birr",
       "es": "Birr etíope",
-      "it": "Birr"
+      "it": "Birr",
+      "ru": "Эфиопский быр"
     },
     "symbol": "Birr",
-    "countryCodes": ["ET"]
+    "countryCodes": [
+      "ET"
+    ]
   },
   {
     "code": "ETH",
-    "names": { "en": "Ethereum" },
+    "names": {
+      "en": "Ethereum",
+      "ru": "Эфир"
+    },
     "symbol": "Ξ",
     "countryCodes": [],
     "decimalPlaces": 6,
@@ -431,7 +567,10 @@
   },
   {
     "code": "EUR",
-    "names": { "en": "Euro" },
+    "names": {
+      "en": "Euro",
+      "ru": "Евро"
+    },
     "symbol": "€",
     "countryCodes": [
       "AD",
@@ -465,80 +604,107 @@
     "names": {
       "en": "Fiji Dollar",
       "es": "Dólar fiyiano",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Доллар Фиджи"
     },
     "symbol": "$",
-    "countryCodes": ["FJ"]
+    "countryCodes": [
+      "FJ"
+    ]
   },
   {
     "code": "FKP",
     "names": {
       "en": "Falkland Islands Pound",
       "es": "Libra malvinense",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Фунт Фолклендских островов"
     },
     "symbol": "£",
-    "countryCodes": ["FK"]
+    "countryCodes": [
+      "FK"
+    ]
   },
   {
     "code": "GBP",
     "names": {
       "en": "Pound Sterling",
       "es": "Libra esterlina",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Британский фунт стерлингов"
     },
     "symbol": "£",
-    "countryCodes": ["GB", "GG", "IM", "JE"]
+    "countryCodes": [
+      "GB",
+      "GG",
+      "IM",
+      "JE"
+    ]
   },
   {
     "code": "GEL",
     "names": {
       "en": "Lari",
       "es": "Lari",
-      "it": "Lari"
+      "it": "Lari",
+      "ru": "Грузинский лари"
     },
     "symbol": "GEL",
-    "countryCodes": ["GE"]
+    "countryCodes": [
+      "GE"
+    ]
   },
   {
     "code": "GHS",
     "names": {
       "en": "Cedi",
       "es": "Cedi ghanés",
-      "it": "Cedi"
+      "it": "Cedi",
+      "ru": "Ганский седи"
     },
     "symbol": "GHS",
-    "countryCodes": ["GH"]
+    "countryCodes": [
+      "GH"
+    ]
   },
   {
     "code": "GIP",
     "names": {
       "en": "Gibraltar Pound",
       "es": "Libra de Gibraltar",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Гибралтарский фунт"
     },
     "symbol": "£",
-    "countryCodes": ["GI"]
+    "countryCodes": [
+      "GI"
+    ]
   },
   {
     "code": "GMD",
     "names": {
       "en": "Dalasi",
       "es": "Dalasi",
-      "it": "Dalasi"
+      "it": "Dalasi",
+      "ru": "Гамбийский даласи"
     },
     "symbol": "GMD",
-    "countryCodes": ["GM"]
+    "countryCodes": [
+      "GM"
+    ]
   },
   {
     "code": "GNF",
     "names": {
       "en": "Guinea Franc",
       "es": "Franco guineano",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Гвинейский франк"
     },
     "symbol": "FG",
-    "countryCodes": ["GN"],
+    "countryCodes": [
+      "GN"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -546,100 +712,131 @@
     "names": {
       "en": "Quetzal",
       "es": "Quetzal",
-      "it": "Quetzal"
+      "it": "Quetzal",
+      "ru": "Гватемальский кетсаль"
     },
     "symbol": "Q",
-    "countryCodes": ["GT"]
+    "countryCodes": [
+      "GT"
+    ]
   },
   {
     "code": "HKD",
     "names": {
       "en": "Hong Kong Dollar",
       "es": "Dólar de Hong Kong",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Гонконгский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["HK"]
+    "countryCodes": [
+      "HK"
+    ]
   },
   {
     "code": "HNL",
     "names": {
       "en": "Lempira",
       "es": "Lempira",
-      "it": "Lempira"
+      "it": "Lempira",
+      "ru": "Гондурасская лемпира"
     },
     "symbol": "L",
-    "countryCodes": ["HN"]
+    "countryCodes": [
+      "HN"
+    ]
   },
   {
     "code": "HRK",
     "names": {
       "en": "Croatian Kuna",
       "es": "Kuna",
-      "it": "Croatian Kuna"
+      "it": "Croatian Kuna",
+      "ru": "Хорватская куна"
     },
     "symbol": "kn",
-    "countryCodes": ["HR"]
+    "countryCodes": [
+      "HR"
+    ]
   },
   {
     "code": "HTG",
     "names": {
       "en": "Gourde",
       "es": "Gourde",
-      "it": "Gourde"
+      "it": "Gourde",
+      "ru": "Гаитянский гурд"
     },
     "symbol": "HTG",
-    "countryCodes": ["HT"]
+    "countryCodes": [
+      "HT"
+    ]
   },
   {
     "code": "HUF",
     "names": {
       "en": "Hungary Forint",
       "es": "Forinto",
-      "it": "Hungary Forint"
+      "it": "Hungary Forint",
+      "ru": "Венгерский форинт"
     },
     "symbol": "Ft",
-    "countryCodes": ["HU"]
+    "countryCodes": [
+      "HU"
+    ]
   },
   {
     "code": "IDR",
     "names": {
       "en": "Rupiah",
       "es": "Rupia indonesia",
-      "it": "Rupia"
+      "it": "Rupia",
+      "ru": "Индонезийская рупия"
     },
     "symbol": "Rp",
-    "countryCodes": ["ID"]
+    "countryCodes": [
+      "ID"
+    ]
   },
   {
     "code": "ILS",
     "names": {
       "en": "Israeli Sheqel",
       "es": "Nuevo shéquel israelí",
-      "it": "Israeli Sheqel"
+      "it": "Israeli Sheqel",
+      "ru": "Новый израильский шекель"
     },
     "symbol": "₪",
-    "countryCodes": ["IL"]
+    "countryCodes": [
+      "IL"
+    ]
   },
   {
     "code": "INR",
     "names": {
       "en": "Indian Rupee",
       "es": "Rupia india",
-      "it": "Rupia indiana"
+      "it": "Rupia indiana",
+      "ru": "Индийская рупия"
     },
     "symbol": "₹",
-    "countryCodes": ["IN", "BT"]
+    "countryCodes": [
+      "IN",
+      "BT"
+    ]
   },
   {
     "code": "IQD",
     "names": {
       "en": "Iraqi Dinar",
       "es": "Dinar iraquí",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Иракский динар"
     },
     "symbol": "din",
-    "countryCodes": ["IQ"],
+    "countryCodes": [
+      "IQ"
+    ],
     "decimalPlaces": 3
   },
   {
@@ -647,40 +844,52 @@
     "names": {
       "en": "Iranian Rial",
       "es": "Rial iraní",
-      "it": "Rial"
+      "it": "Rial",
+      "ru": "Иранский риал"
     },
     "symbol": "Rial",
-    "countryCodes": ["IR"]
+    "countryCodes": [
+      "IR"
+    ]
   },
   {
     "code": "ISK",
     "names": {
       "en": "Iceland Krona",
       "es": "Corona islandesa",
-      "it": "Corona"
+      "it": "Corona",
+      "ru": "Исландская крона"
     },
     "symbol": "kr",
-    "countryCodes": ["IS"]
+    "countryCodes": [
+      "IS"
+    ]
   },
   {
     "code": "JMD",
     "names": {
       "en": "Jamaican Dollar",
       "es": "Dólar jamaiquino",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Ямайский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["JM"]
+    "countryCodes": [
+      "JM"
+    ]
   },
   {
     "code": "JOD",
     "names": {
       "en": "Jordanian Dinar",
       "es": "Dinar jordano",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Иорданский динар"
     },
     "symbol": "din",
-    "countryCodes": ["JO"],
+    "countryCodes": [
+      "JO"
+    ],
     "decimalPlaces": 3
   },
   {
@@ -688,10 +897,13 @@
     "names": {
       "en": "Japan Yen",
       "es": "Yen",
-      "it": "Japan Yen"
+      "it": "Japan Yen",
+      "ru": "Японская иена"
     },
     "symbol": "¥",
-    "countryCodes": ["JP"],
+    "countryCodes": [
+      "JP"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -699,40 +911,52 @@
     "names": {
       "en": "Kenyan Shilling",
       "es": "Chelín keniano",
-      "it": "Scellino"
+      "it": "Scellino",
+      "ru": "Кенийский шиллинг"
     },
     "symbol": "Ksh",
-    "countryCodes": ["KE"]
+    "countryCodes": [
+      "KE"
+    ]
   },
   {
     "code": "KGS",
     "names": {
       "en": "Som",
       "es": "Som",
-      "it": "Som"
+      "it": "Som",
+      "ru": "Киргизский сом"
     },
     "symbol": "KGS",
-    "countryCodes": ["KG"]
+    "countryCodes": [
+      "KG"
+    ]
   },
   {
     "code": "KHR",
     "names": {
       "en": "Riel",
       "es": "Riel",
-      "it": "Riel"
+      "it": "Riel",
+      "ru": "Камбоджийский риель"
     },
     "symbol": "Riel",
-    "countryCodes": ["KH"]
+    "countryCodes": [
+      "KH"
+    ]
   },
   {
     "code": "KMF",
     "names": {
       "en": "Comoro Franc",
       "es": "Franco comorense",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Коморский франк"
     },
     "symbol": "CF",
-    "countryCodes": ["KM"],
+    "countryCodes": [
+      "KM"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -740,20 +964,26 @@
     "names": {
       "en": "North Korean Won",
       "es": "Won norcoreano",
-      "it": "Won"
+      "it": "Won",
+      "ru": "Северокорейская вона"
     },
     "symbol": "₩",
-    "countryCodes": ["KP"]
+    "countryCodes": [
+      "KP"
+    ]
   },
   {
     "code": "KRW",
     "names": {
       "en": "Won",
       "es": "Won",
-      "it": "Won"
+      "it": "Won",
+      "ru": "Южнокорейская вона"
     },
     "symbol": "₩",
-    "countryCodes": ["KR"],
+    "countryCodes": [
+      "KR"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -761,10 +991,13 @@
     "names": {
       "en": "Kuwaiti Dinar",
       "es": "Dinar kuwaití",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Кувейтский динар"
     },
     "symbol": "din",
-    "countryCodes": ["KW"],
+    "countryCodes": [
+      "KW"
+    ],
     "decimalPlaces": 3
   },
   {
@@ -772,30 +1005,39 @@
     "names": {
       "en": "Cayman Islands Dollar",
       "es": "Dólar de las Islas Caimán",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Доллар Островов Кайман"
     },
     "symbol": "$",
-    "countryCodes": ["KY"]
+    "countryCodes": [
+      "KY"
+    ]
   },
   {
     "code": "KZT",
     "names": {
       "en": "Tenge",
       "es": "Tenge",
-      "it": "Tenge"
+      "it": "Tenge",
+      "ru": "Казахский тенге"
     },
     "symbol": "₸",
-    "countryCodes": ["KZ"]
+    "countryCodes": [
+      "KZ"
+    ]
   },
   {
     "code": "LAK",
     "names": {
       "en": "Kip",
       "es": "Kip",
-      "it": "Kip"
+      "it": "Kip",
+      "ru": "Лаосский кип"
     },
     "symbol": "₭",
-    "countryCodes": ["LA"],
+    "countryCodes": [
+      "LA"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -803,50 +1045,65 @@
     "names": {
       "en": "Lebanese Pound",
       "es": "Libra libanesa",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Ливанский фунт"
     },
     "symbol": "L£",
-    "countryCodes": ["LB"]
+    "countryCodes": [
+      "LB"
+    ]
   },
   {
     "code": "LKR",
     "names": {
       "en": "Sri Lanka Rupee",
       "es": "Rupia de Sri Lanka",
-      "it": "Rupia"
+      "it": "Rupia",
+      "ru": "Шри-ланкийская рупия"
     },
     "symbol": "Rs",
-    "countryCodes": ["LK"]
+    "countryCodes": [
+      "LK"
+    ]
   },
   {
     "code": "LRD",
     "names": {
       "en": "Liberian Dollar",
       "es": "Dólar liberiano",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Либерийский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["LR"]
+    "countryCodes": [
+      "LR"
+    ]
   },
   {
     "code": "LSL",
     "names": {
       "en": "Loti",
       "es": "Loti",
-      "it": "Loti"
+      "it": "Loti",
+      "ru": "Лоти"
     },
     "symbol": "LSL",
-    "countryCodes": ["LS"]
+    "countryCodes": [
+      "LS"
+    ]
   },
   {
     "code": "LYD",
     "names": {
       "en": "Libyan Dinar",
       "es": "Dinar libio",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Ливийский динар"
     },
     "symbol": "din",
-    "countryCodes": ["LY"],
+    "countryCodes": [
+      "LY"
+    ],
     "decimalPlaces": 3
   },
   {
@@ -854,200 +1111,260 @@
     "names": {
       "en": "Moroccan Dirham",
       "es": "Dírham marroquí",
-      "it": "Dirham"
+      "it": "Dirham",
+      "ru": "Марокканский дирхам"
     },
     "symbol": "dh",
-    "countryCodes": ["MA"]
+    "countryCodes": [
+      "MA"
+    ]
   },
   {
     "code": "MDL",
     "names": {
       "en": "Moldovan Leu",
       "es": "Leu moldavo",
-      "it": "Moldovan Leu"
+      "it": "Moldovan Leu",
+      "ru": "Молдавский лей"
     },
     "symbol": "MDL",
-    "countryCodes": ["MD"]
+    "countryCodes": [
+      "MD"
+    ]
   },
   {
     "code": "MGA",
     "names": {
       "en": "Malagasy Ariary",
       "es": "Ariary malgache",
-      "it": "Ariary"
+      "it": "Ariary",
+      "ru": "Малагасийский ариари"
     },
     "symbol": "Ar",
-    "countryCodes": ["MG"]
+    "countryCodes": [
+      "MG"
+    ]
   },
   {
     "code": "MKD",
     "names": {
       "en": "Denar",
       "es": "Denar",
-      "it": "Denar"
+      "it": "Denar",
+      "ru": "Македонский денар"
     },
     "symbol": "din",
-    "countryCodes": ["MK"]
+    "countryCodes": [
+      "MK"
+    ]
   },
   {
     "code": "MMK",
     "names": {
       "en": "Kyat",
       "es": "Kyat",
-      "it": "Kyat"
+      "it": "Kyat",
+      "ru": "Мьянманский кьят"
     },
     "symbol": "K",
-    "countryCodes": ["MM"]
+    "countryCodes": [
+      "MM"
+    ]
   },
   {
     "code": "MNT",
     "names": {
       "en": "Tugrik",
       "es": "Tugrik",
-      "it": "Tugrik"
+      "it": "Tugrik",
+      "ru": "Монгольский тугрик"
     },
     "symbol": "₮",
-    "countryCodes": ["MN"]
+    "countryCodes": [
+      "MN"
+    ]
   },
   {
     "code": "MOP",
     "names": {
       "en": "Pataca",
       "es": "Pataca",
-      "it": "Pataca"
+      "it": "Pataca",
+      "ru": "Патака Макао"
     },
     "symbol": "MOP",
-    "countryCodes": ["MO"]
+    "countryCodes": [
+      "MO"
+    ]
   },
   {
     "code": "MUR",
     "names": {
       "en": "Mauritius Rupee",
       "es": "Rupia de Mauricio",
-      "it": "Rupia"
+      "it": "Rupia",
+      "ru": "Маврикийская рупия"
     },
     "symbol": "Rs",
-    "countryCodes": ["MU"]
+    "countryCodes": [
+      "MU"
+    ]
   },
   {
     "code": "MVR",
     "names": {
       "en": "Rufiyaa",
       "es": "Rufiyaa",
-      "it": "Rufiyaa"
+      "it": "Rufiyaa",
+      "ru": "Мальдивская руфия"
     },
     "symbol": "Rf",
-    "countryCodes": ["MV"]
+    "countryCodes": [
+      "MV"
+    ]
   },
   {
     "code": "MWK",
     "names": {
       "en": "Kwacha",
       "es": "Kwacha",
-      "it": "Kwacha"
+      "it": "Kwacha",
+      "ru": "Малавийская квача"
     },
     "symbol": "MWK",
-    "countryCodes": ["MW"]
+    "countryCodes": [
+      "MW"
+    ]
   },
   {
     "code": "MXN",
     "names": {
       "en": "Mexican Peso",
       "es": "Peso mexicano",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Мексиканский песо"
     },
     "symbol": "$",
-    "countryCodes": ["MX"]
+    "countryCodes": [
+      "MX"
+    ]
   },
   {
     "code": "MYR",
     "names": {
       "en": "Malaysian Ringgit",
       "es": "Ringgit malayo",
-      "it": "Ringgit"
+      "it": "Ringgit",
+      "ru": "Малайзийский ринггит"
     },
     "symbol": "RM",
-    "countryCodes": ["MY"]
+    "countryCodes": [
+      "MY"
+    ]
   },
   {
     "code": "MZN",
     "names": {
       "en": "Metical",
       "es": "Metical mozambiqueño",
-      "it": "Metical"
+      "it": "Metical",
+      "ru": "Мозамбикский метикал"
     },
     "symbol": "MTn",
-    "countryCodes": ["MZ"]
+    "countryCodes": [
+      "MZ"
+    ]
   },
   {
     "code": "NAD",
     "names": {
       "en": "Namibia Dollar",
       "es": "Dólar namibio",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Доллар Намибии"
     },
     "symbol": "$",
-    "countryCodes": ["NA"]
+    "countryCodes": [
+      "NA"
+    ]
   },
   {
     "code": "NGN",
     "names": {
       "en": "Naira",
       "es": "Naira",
-      "it": "Naira"
+      "it": "Naira",
+      "ru": "Нигерийская найра"
     },
     "symbol": "₦",
-    "countryCodes": ["NG"]
+    "countryCodes": [
+      "NG"
+    ]
   },
   {
     "code": "NIO",
     "names": {
       "en": "Cordoba Oro",
       "es": "Córdoba",
-      "it": "Cordoba Oro"
+      "it": "Cordoba Oro",
+      "ru": "Никарагуанская кордоба"
     },
     "symbol": "C$",
-    "countryCodes": ["NI"]
+    "countryCodes": [
+      "NI"
+    ]
   },
   {
     "code": "NOK",
     "names": {
       "en": "Norwegian Krone",
       "es": "Corona noruega",
-      "it": "Corona"
+      "it": "Corona",
+      "ru": "Норвежская крона"
     },
     "symbol": "kr",
-    "countryCodes": ["NO"]
+    "countryCodes": [
+      "NO"
+    ]
   },
   {
     "code": "NPR",
     "names": {
       "en": "Nepalese Rupee",
       "es": "Rupia nepalí",
-      "it": "Rupia"
+      "it": "Rupia",
+      "ru": "Непальская рупия"
     },
     "symbol": "Rs",
-    "countryCodes": ["NP"]
+    "countryCodes": [
+      "NP"
+    ]
   },
   {
     "code": "NZD",
     "names": {
       "en": "New Zealand Dollar",
       "es": "Dólar neozelandés",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Новозеландский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["NZ"]
+    "countryCodes": [
+      "NZ"
+    ]
   },
   {
     "code": "OMR",
     "names": {
       "en": "Rial Omani",
       "es": "Rial omaní",
-      "it": "Rial"
+      "it": "Rial",
+      "ru": "Оманский риал"
     },
     "symbol": "Rial",
-    "countryCodes": ["OM"],
+    "countryCodes": [
+      "OM"
+    ],
     "decimalPlaces": 3
   },
   {
@@ -1055,70 +1372,91 @@
     "names": {
       "en": "Balboa",
       "es": "Balboa",
-      "it": "Balboa"
+      "it": "Balboa",
+      "ru": "Панамский бальбоа"
     },
     "symbol": "B/.",
-    "countryCodes": ["PA"]
+    "countryCodes": [
+      "PA"
+    ]
   },
   {
     "code": "PEN",
     "names": {
       "en": "Nuevo Sol",
       "es": "Sol",
-      "it": "Sol"
+      "it": "Sol",
+      "ru": "Перуанский соль"
     },
     "symbol": "S/",
-    "countryCodes": ["PE"]
+    "countryCodes": [
+      "PE"
+    ]
   },
   {
     "code": "PGK",
     "names": {
       "en": "Kina",
       "es": "Kina",
-      "it": "Kina"
+      "it": "Kina",
+      "ru": "Кина Папуа – Новой Гвинеи"
     },
     "symbol": "PGK",
-    "countryCodes": ["PG"]
+    "countryCodes": [
+      "PG"
+    ]
   },
   {
     "code": "PHP",
     "names": {
       "en": "Philippine Peso",
       "es": "Peso filipino",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Филиппинский песо"
     },
     "symbol": "₱",
-    "countryCodes": ["PH"]
+    "countryCodes": [
+      "PH"
+    ]
   },
   {
     "code": "PKR",
     "names": {
       "en": "Pakistan Rupee",
       "es": "Rupia pakistaní",
-      "it": "Rupia"
+      "it": "Rupia",
+      "ru": "Пакистанская рупия"
     },
     "symbol": "Rs",
-    "countryCodes": ["PK"]
+    "countryCodes": [
+      "PK"
+    ]
   },
   {
     "code": "PLN",
     "names": {
       "en": "Zloty",
       "es": "Zloty",
-      "it": "Zloty"
+      "it": "Zloty",
+      "ru": "Польский злотый"
     },
     "symbol": "zł",
-    "countryCodes": ["PL"]
+    "countryCodes": [
+      "PL"
+    ]
   },
   {
     "code": "PYG",
     "names": {
       "en": "Guarani",
       "es": "Guaraní",
-      "it": "Guarani"
+      "it": "Guarani",
+      "ru": "Парагвайский гуарани"
     },
     "symbol": "Gs",
-    "countryCodes": ["PY"],
+    "countryCodes": [
+      "PY"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1126,50 +1464,65 @@
     "names": {
       "en": "Qatari Rial",
       "es": "Rial catarí",
-      "it": "Rial"
+      "it": "Rial",
+      "ru": "Катарский риал"
     },
     "symbol": "Rial",
-    "countryCodes": ["QA"]
+    "countryCodes": [
+      "QA"
+    ]
   },
   {
     "code": "RON",
     "names": {
       "en": "Leu",
       "es": "Leu",
-      "it": "Leu"
+      "it": "Leu",
+      "ru": "Румынский лей"
     },
     "symbol": "RON",
-    "countryCodes": ["RO"]
+    "countryCodes": [
+      "RO"
+    ]
   },
   {
     "code": "RSD",
     "names": {
       "en": "Serbian Dinar",
       "es": "Dinar serbio",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Сербский динар"
     },
     "symbol": "din",
-    "countryCodes": ["RS"]
+    "countryCodes": [
+      "RS"
+    ]
   },
   {
     "code": "RUB",
     "names": {
       "en": "Russian Ruble",
       "es": "Rublo ruso",
-      "it": "Rublo russo"
+      "it": "Rublo russo",
+      "ru": "Российский рубль"
     },
     "symbol": "₽",
-    "countryCodes": ["RU"]
+    "countryCodes": [
+      "RU"
+    ]
   },
   {
     "code": "RWF",
     "names": {
       "en": "Rwanda Franc",
       "es": "Franco ruandés",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Франк Руанды"
     },
     "symbol": "RF",
-    "countryCodes": ["RW"],
+    "countryCodes": [
+      "RW"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1177,126 +1530,163 @@
     "names": {
       "en": "Saudi Riyal",
       "es": "Riyal saudí",
-      "it": "Riyal"
+      "it": "Riyal",
+      "ru": "Саудовский риял"
     },
     "symbol": "Riyal",
-    "countryCodes": ["SA"]
+    "countryCodes": [
+      "SA"
+    ]
   },
   {
     "code": "SBD",
     "names": {
       "en": "Solomon Islands Dollar",
       "es": "Dólar de las Islas Salomón",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Доллар Соломоновых Островов"
     },
     "symbol": "$",
-    "countryCodes": ["SB"]
+    "countryCodes": [
+      "SB"
+    ]
   },
   {
     "code": "SCR",
     "names": {
       "en": "Seychelles Rupee",
       "es": "Rupia de Seychelles",
-      "it": "Rupia"
+      "it": "Rupia",
+      "ru": "Сейшельская рупия"
     },
     "symbol": "Rs",
-    "countryCodes": ["SC"]
+    "countryCodes": [
+      "SC"
+    ]
   },
   {
     "code": "SDG",
     "names": {
       "en": "Sudanese Pound",
       "es": "Libra sudanesa",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Суданский фунт"
     },
     "symbol": "£",
-    "countryCodes": ["SD"]
+    "countryCodes": [
+      "SD"
+    ]
   },
   {
     "code": "SEK",
     "names": {
       "en": "Swedish Krona",
       "es": "Corona sueca",
-      "it": "Corona"
+      "it": "Corona",
+      "ru": "Шведская крона"
     },
     "symbol": "kr",
-    "countryCodes": ["SE"]
+    "countryCodes": [
+      "SE"
+    ]
   },
   {
     "code": "SGD",
     "names": {
       "en": "Singapore Dollar",
       "es": "Dólar de Singapur",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Сингапурский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["SG"]
+    "countryCodes": [
+      "SG"
+    ]
   },
   {
     "code": "SHP",
     "names": {
       "en": "Saint Helena Pound",
       "es": "Libra de Santa Elena",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Фунт острова Святой Елены"
     },
     "symbol": "£",
-    "countryCodes": ["SH"]
+    "countryCodes": [
+      "SH"
+    ]
   },
   {
     "code": "SLL",
     "names": {
       "en": "Leone",
       "es": "Leone",
-      "it": "Leone"
+      "it": "Leone",
+      "ru": "Леоне (1964—2022)"
     },
     "symbol": "Le",
-    "countryCodes": ["SL"]
+    "countryCodes": [
+      "SL"
+    ]
   },
   {
     "code": "SOS",
     "names": {
       "en": "Somali Shilling",
       "es": "Chelín somalí",
-      "it": "Scellino"
+      "it": "Scellino",
+      "ru": "Сомалийский шиллинг"
     },
     "symbol": "Sh",
-    "countryCodes": ["SO"]
+    "countryCodes": [
+      "SO"
+    ]
   },
   {
     "code": "SRD",
     "names": {
       "en": "Surinam Dollar",
       "es": "Dólar surinamés",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Суринамский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["SR"]
+    "countryCodes": [
+      "SR"
+    ]
   },
   {
     "code": "SSP",
     "names": {
       "en": "South Sudanese Pound",
       "es": "Libra sursudanesa",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Южносуданский фунт"
     },
     "symbol": "£",
-    "countryCodes": ["SS"]
+    "countryCodes": [
+      "SS"
+    ]
   },
   {
     "code": "STD",
     "names": {
       "en": "Dobra",
-      "it": "Dobra"
+      "it": "Dobra",
+      "ru": "Добра Сан-Томе и Принсипи (1977–2017)"
     },
     "symbol": "Db",
-    "countryCodes": ["ST"]
+    "countryCodes": [
+      "ST"
+    ]
   },
   {
     "code": "SVC",
     "names": {
       "en": "Salvadoran Colon",
       "es": "Colon Salvadoreño",
-      "it": "Salvadoran Colon"
+      "it": "Salvadoran Colon",
+      "ru": "Сальвадорский колон"
     },
     "symbol": "₡"
   },
@@ -1305,59 +1695,77 @@
     "names": {
       "en": "Syrian Pound",
       "es": "Libra siria",
-      "it": "Sterlina"
+      "it": "Sterlina",
+      "ru": "Сирийский фунт"
     },
     "symbol": "£",
-    "countryCodes": ["SY"]
+    "countryCodes": [
+      "SY"
+    ]
   },
   {
     "code": "SZL",
     "names": {
       "en": "Lilangeni",
       "es": "Lilangeni",
-      "it": "Lilangeni"
+      "it": "Lilangeni",
+      "ru": "Свазилендский лилангени"
     },
     "symbol": "SZL",
-    "countryCodes": ["SZ"]
+    "countryCodes": [
+      "SZ"
+    ]
   },
   {
     "code": "THB",
     "names": {
       "en": "Baht",
       "es": "Baht",
-      "it": "Baht"
+      "it": "Baht",
+      "ru": "Таиландский бат"
     },
     "symbol": "฿",
-    "countryCodes": ["TH"]
+    "countryCodes": [
+      "TH"
+    ]
   },
   {
     "code": "TJS",
     "names": {
       "en": "Somoni",
       "es": "Somoni",
-      "it": "Som"
+      "it": "Som",
+      "ru": "Таджикский сомони"
     },
     "symbol": "Som",
-    "countryCodes": ["TJ"]
+    "countryCodes": [
+      "TJ"
+    ]
   },
   {
     "code": "TMT",
     "names": {
       "en": "Manat",
-      "it": "Manat"
+      "it": "Manat",
+      "ru": "Новый туркменский манат"
     },
     "symbol": "TMT",
-    "countryCodes": ["TM"]
+    "countryCodes": [
+      "TM"
+    ]
   },
   {
     "code": "TND",
     "names": {
       "en": "Tunisian Dinar",
       "es": "Dinar tunecino",
-      "it": "Dinar"
+      "it": "Dinar",
+      "ru": "Тунисский динар"
     },
     "symbol": "din",
-    "countryCodes": ["TN"],
+    "countryCodes": [
+      "TN"
+    ],
     "decimalPlaces": 3
   },
   {
@@ -1365,40 +1773,52 @@
     "names": {
       "en": "Pa'anga",
       "es": "Pa'anga",
-      "it": "Paanga"
+      "it": "Paanga",
+      "ru": "Тонганская паанга"
     },
     "symbol": "T$",
-    "countryCodes": ["TO"]
+    "countryCodes": [
+      "TO"
+    ]
   },
   {
     "code": "TRY",
     "names": {
       "en": "Turkish Lira",
       "es": "Lira turca",
-      "it": "Lira"
+      "it": "Lira",
+      "ru": "Турецкая лира"
     },
     "symbol": "₺",
-    "countryCodes": ["TR"]
+    "countryCodes": [
+      "TR"
+    ]
   },
   {
     "code": "TTD",
     "names": {
       "en": "Trinidad and Tobago Dollar",
       "es": "Dólar de Trinidad y Tobago",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Доллар Тринидада и Тобаго"
     },
     "symbol": "$",
-    "countryCodes": ["TT"]
+    "countryCodes": [
+      "TT"
+    ]
   },
   {
     "code": "TWD",
     "names": {
       "en": "Taiwan Dollar",
       "es": "Nuevo dólar taiwanés",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Новый тайваньский доллар"
     },
     "symbol": "NT$",
-    "countryCodes": ["TW"],
+    "countryCodes": [
+      "TW"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1406,30 +1826,39 @@
     "names": {
       "en": "Tanzanian Shilling",
       "es": "Chelín tanzano",
-      "it": "Scellino"
+      "it": "Scellino",
+      "ru": "Танзанийский шиллинг"
     },
     "symbol": "TSh",
-    "countryCodes": ["TZ"]
+    "countryCodes": [
+      "TZ"
+    ]
   },
   {
     "code": "UAH",
     "names": {
       "en": "Hryvnia",
       "es": "Grivna",
-      "it": "Hryvnia"
+      "it": "Hryvnia",
+      "ru": "Украинская гривна"
     },
     "symbol": "₴",
-    "countryCodes": ["UA"]
+    "countryCodes": [
+      "UA"
+    ]
   },
   {
     "code": "UGX",
     "names": {
       "en": "Uganda Shilling",
       "es": "Chelín ugandés",
-      "it": "Scellino"
+      "it": "Scellino",
+      "ru": "Угандийский шиллинг"
     },
     "symbol": "UGX",
-    "countryCodes": ["UG"],
+    "countryCodes": [
+      "UG"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1437,49 +1866,64 @@
     "names": {
       "en": "US Dollar",
       "es": "Dólar estadounidense",
-      "it": "Dollaro USA"
+      "it": "Dollaro USA",
+      "ru": "Доллар США"
     },
     "symbol": "$",
-    "countryCodes": ["US"]
+    "countryCodes": [
+      "US"
+    ]
   },
   {
     "code": "UYU",
     "names": {
       "en": "Peso Uruguayo",
       "es": "Peso uruguayo",
-      "it": "Peso"
+      "it": "Peso",
+      "ru": "Уругвайский песо"
     },
     "symbol": "$",
-    "countryCodes": ["UY"]
+    "countryCodes": [
+      "UY"
+    ]
   },
   {
     "code": "UZS",
     "names": {
       "en": "Uzbekistan Sum",
       "es": "Som uzbeko",
-      "it": "Uzbekistan Sum"
+      "it": "Uzbekistan Sum",
+      "ru": "Узбекский сум"
     },
     "symbol": "soʼm",
-    "countryCodes": ["UZ"]
+    "countryCodes": [
+      "UZ"
+    ]
   },
   {
     "code": "VEF",
     "names": {
       "en": "Bolivar Fuerte",
-      "it": "Bolivar Fuerte"
+      "it": "Bolivar Fuerte",
+      "ru": "Венесуэльский боливар (2008–2018)"
     },
     "symbol": "Bs",
-    "countryCodes": ["VE"]
+    "countryCodes": [
+      "VE"
+    ]
   },
   {
     "code": "VND",
     "names": {
       "en": "Dong",
       "es": "Dong vietnamita",
-      "it": "Dong"
+      "it": "Dong",
+      "ru": "Вьетнамский донг"
     },
     "symbol": "₫",
-    "countryCodes": ["VN"],
+    "countryCodes": [
+      "VN"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1487,10 +1931,13 @@
     "names": {
       "en": "Vatu",
       "es": "Vatu",
-      "it": "Vatu"
+      "it": "Vatu",
+      "ru": "Вату Вануату"
     },
     "symbol": "VUV",
-    "countryCodes": ["VU"],
+    "countryCodes": [
+      "VU"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1498,20 +1945,31 @@
     "names": {
       "en": "Tala",
       "es": "Tala",
-      "it": "Tala"
+      "it": "Tala",
+      "ru": "Самоанская тала"
     },
     "symbol": "WST",
-    "countryCodes": ["WS"]
+    "countryCodes": [
+      "WS"
+    ]
   },
   {
     "code": "XAF",
     "names": {
       "en": "CFA Franc",
       "es": "Franco CFA de África Central",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Франк КФА BEAC"
     },
     "symbol": "FCFA",
-    "countryCodes": ["CM", "CF", "TD", "CG", "GQ", "GA"],
+    "countryCodes": [
+      "CM",
+      "CF",
+      "TD",
+      "CG",
+      "GQ",
+      "GA"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1519,20 +1977,38 @@
     "names": {
       "en": "East Caribbean Dollar",
       "es": "Dólar del Caribe Oriental",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Восточно-карибский доллар"
     },
     "symbol": "$",
-    "countryCodes": ["AG", "DM", "GD", "KN", "LC", "VC"]
+    "countryCodes": [
+      "AG",
+      "DM",
+      "GD",
+      "KN",
+      "LC",
+      "VC"
+    ]
   },
   {
     "code": "XOF",
     "names": {
       "en": "CFA Franc",
       "es": "Franco CFA de África Occidental",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Франк КФА ВСЕАО"
     },
     "symbol": "CFA",
-    "countryCodes": ["BJ", "BF", "CI", "GW", "ML", "NE", "SN", "TG"],
+    "countryCodes": [
+      "BJ",
+      "BF",
+      "CI",
+      "GW",
+      "ML",
+      "NE",
+      "SN",
+      "TG"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1540,10 +2016,15 @@
     "names": {
       "en": "CFP Franc",
       "es": "Franco CFP",
-      "it": "Franco"
+      "it": "Franco",
+      "ru": "Французский тихоокеанский франк"
     },
     "symbol": "FCFP",
-    "countryCodes": ["PF", "NC", "WF"],
+    "countryCodes": [
+      "PF",
+      "NC",
+      "WF"
+    ],
     "decimalPlaces": 0
   },
   {
@@ -1551,34 +2032,48 @@
     "names": {
       "en": "Yemeni Rial",
       "es": "Rial yemení",
-      "it": "Rial"
+      "it": "Rial",
+      "ru": "Йеменский риал"
     },
     "symbol": "Rial",
-    "countryCodes": ["YE"]
+    "countryCodes": [
+      "YE"
+    ]
   },
   {
     "code": "ZAR",
-    "names": { "en": "Rand" },
+    "names": {
+      "en": "Rand",
+      "ru": "Южноафриканский рэнд"
+    },
     "symbol": "R",
-    "countryCodes": ["ZA"]
+    "countryCodes": [
+      "ZA"
+    ]
   },
   {
     "code": "ZMW",
     "names": {
       "en": "Zambian Kwacha",
       "es": "Kwacha zambiano",
-      "it": "Kwacha"
+      "it": "Kwacha",
+      "ru": "Замбийская квача"
     },
     "symbol": "ZK",
-    "countryCodes": ["ZM"]
+    "countryCodes": [
+      "ZM"
+    ]
   },
   {
     "code": "ZWL",
     "names": {
       "en": "Zimbabwean dollar",
-      "it": "Dollaro"
+      "it": "Dollaro",
+      "ru": "Доллар Зимбабве (2009)"
     },
     "symbol": "$",
-    "countryCodes": ["ZW"]
+    "countryCodes": [
+      "ZW"
+    ]
   }
 ]

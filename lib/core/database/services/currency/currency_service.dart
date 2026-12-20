@@ -1,13 +1,10 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/user-setting/user_setting_service.dart';
 import 'package:monekin/core/models/currency/currency.dart';
-import 'package:monekin/core/utils/logger.dart';
-import 'package:monekin/i18n/generated/translations.g.dart';
 
 class CurrencyService {
   final AppDB db;
@@ -98,31 +95,7 @@ class CurrencyService {
     return jsonDecode(defaultCurrencies);
   }
 
-  Future<String> getDeviceDefaultCurrencyCode() async {
-    const defaultCurrencyCode = 'USD';
-
-    try {
-      String? currentCountryCode =
-          WidgetsBinding.instance.platformDispatcher.locale.countryCode;
-
-      if (currentCountryCode == null) {
-        return defaultCurrencyCode;
-      }
-
-      dynamic json = await _getInitialCurrencies();
-
-      for (final currency in json) {
-        if (currency['countryCodes'] != null &&
-            (currency['countryCodes'] as List).contains(currentCountryCode)) {
-          return currency['code'] as String;
-        }
-      }
-    } catch (e) {
-      Logger.printDebug('Error getting default currency: ' + e.toString());
-    }
-
-    return defaultCurrencyCode;
-  }
+  Future<String> getDeviceDefaultCurrencyCode() async => 'RUB';
 
   /// Get the `assets/sql/initial_currencies.json` file and seed the user currencies with its info, based
   /// on the current language of the device.
@@ -131,12 +104,7 @@ class CurrencyService {
   Future<void> initializeCurrencies() async {
     dynamic json = await _getInitialCurrencies();
 
-    // The category initialization is done before the app language is set, so we need to trigger this:
-    String systemLang = AppLocaleUtils.findDeviceLocale().languageCode;
-
-    if (!AppLocaleUtils.supportedLocalesRaw.any((lang) => lang == systemLang)) {
-      systemLang = 'en';
-    }
+    const systemLang = 'ru';
 
     for (final currency in json) {
       final currencyToPush = CurrencyInDB(

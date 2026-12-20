@@ -5,7 +5,7 @@ String appDataInitialSeedSQL(int schemaVersion) {
   return """
     INSERT INTO appData VALUES 
       ('${AppDataKey.dbVersion.name}', '${schemaVersion.toStringAsFixed(0)}'), 
-      ('${AppDataKey.introSeen.name}', '0'), 
+      ('${AppDataKey.introSeen.name}', '1'),
       ('${AppDataKey.lastExportDate.name}', null)
     """;
 }
@@ -14,9 +14,10 @@ String appDataInitialSeedSQL(int schemaVersion) {
 /// here start as `null`
 const Map<SettingKey, String?> initialUserSettings = {
   SettingKey.avatar: 'man',
-  SettingKey.userName: 'User',
+  SettingKey.userName: 'Мои финансы',
   SettingKey.font: '0',
-  SettingKey.appLanguage: null,
+  SettingKey.appLanguage: 'ru',
+  SettingKey.preferredCurrency: 'RUB',
   SettingKey.privateModeAtLaunch: '0',
   SettingKey.appLock: '0',
   SettingKey.accentColor: 'auto',
@@ -29,15 +30,24 @@ const Map<SettingKey, String?> initialUserSettings = {
   SettingKey.transactionTileShowTags: '1',
   SettingKey.transactionTileShowTime: '1',
   SettingKey.pendingReminders: '1',
-  SettingKey.inactivityReminder: '1',
+  SettingKey.inactivityReminder: '0',
   SettingKey.autoBackupEnabled: '0',
   SettingKey.autoBackupFrequency: 'weekly',
   SettingKey.autoBackupKeep: '5',
 };
 
-// TODO: Pref currency missing, maybe we should initialise it too
 String settingsInitialSeedSQL =
     """
   INSERT INTO userSettings VALUES 
   ${initialUserSettings.entries.map((e) => "('${e.key.name}', ${e.value == null ? 'null' : "'${e.value}'"})").join(',\n  ')}
+""";
+
+/// Two empty accounts with open dates that allow historical imports.
+/// No synthetic payments or promotional balances.
+const startingAccounts = """
+INSERT INTO accounts
+  (id,name,iniValueMinor,iniValueScale,date,type,iconId,displayOrder,color,currencyId)
+VALUES
+  ('sf-card','Карта',0,100,'1900-01-01T00:00:00.000Z','money','credit_card',1,'526FB8','RUB'),
+  ('sf-cash','Наличные',0,100,'1900-01-01T00:00:00.000Z','money','wallet',2,'268675','RUB')
 """;
