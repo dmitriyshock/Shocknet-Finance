@@ -54,3 +54,21 @@ android/app/.cxx/
 app-marketplaces/screenshots/captures/
 app-marketplaces/screenshots/store/*
 !app-marketplaces/screenshots/store/en-US/
+
+# Local credentials and release material
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.properties.local
+**/key.properties
+**/google-services.json
+**/client_secret*.json
+.env
+.env.*
+*.apk
+*.aab
+*.db
+*.db-*
+*.snfb

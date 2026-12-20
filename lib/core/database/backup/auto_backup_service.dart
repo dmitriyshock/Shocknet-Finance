@@ -9,7 +9,6 @@ import 'package:monekin/core/database/backup/backup_database_service.dart';
 import 'package:monekin/core/database/services/app-data/app_data_service.dart';
 import 'package:monekin/core/database/services/user-setting/user_setting_service.dart';
 import 'package:monekin/core/services/notifications/notification_service.dart';
-import 'package:monekin/core/services/plus/plus_service.dart';
 import 'package:monekin/i18n/generated/translations.g.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
@@ -37,16 +36,9 @@ class AutoBackupService {
 
   String? get folder => appStateSettings[SettingKey.autoBackupFolder];
 
-  /// The saved frequency, or weekly if it needs Plus and it is not active
-  AutoBackupFrequency get frequency {
-    final saved = AutoBackupFrequency.fromSetting(
-      appStateSettings[SettingKey.autoBackupFrequency],
-    );
-
-    return saved.requiresPlus && !PlusService.instance.isPlusActive
-        ? AutoBackupFrequency.weekly
-        : saved;
-  }
+  AutoBackupFrequency get frequency => AutoBackupFrequency.fromSetting(
+    appStateSettings[SettingKey.autoBackupFrequency],
+  );
 
   int get keep =>
       int.tryParse(appStateSettings[SettingKey.autoBackupKeep] ?? '') ??

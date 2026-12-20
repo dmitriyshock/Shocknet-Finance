@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:bitsdojo_window/bitsdojo_window.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/foundation.dart';
@@ -28,7 +26,6 @@ import 'package:monekin/core/routes/route_utils.dart';
 import 'package:monekin/core/services/home_widgets/home_widget_service.dart';
 import 'package:monekin/core/services/notifications/inactivity_reminder_service.dart';
 import 'package:monekin/core/services/notifications/pending_reminders_service.dart';
-import 'package:monekin/core/services/plus/plus_service.dart';
 import 'package:monekin/core/utils/app_utils.dart';
 import 'package:monekin/core/utils/keyboard_intents.dart';
 import 'package:monekin/core/utils/logger.dart';
@@ -47,8 +44,6 @@ void main() async {
   );
 
   AppLockService.instance.lockIfEnabled();
-
-  unawaited(PlusService.instance.init());
 
   HomeWidgetService.instance.init();
 

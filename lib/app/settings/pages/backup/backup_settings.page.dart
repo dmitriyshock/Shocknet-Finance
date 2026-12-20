@@ -96,9 +96,8 @@ class _BackupSettingsPageState extends State<BackupSettingsPage> {
     if (!service.isEnabled) return t.backup.auto.inactive;
 
     final frequency = switch (service.frequency) {
-      AutoBackupFrequency.daily => t.general.time.periodicity.diary,
-      AutoBackupFrequency.weekly => t.general.time.periodicity.weekly,
-      AutoBackupFrequency.monthly => t.general.time.periodicity.monthly,
+      AutoBackupFrequency.weekly => t.backup.auto.weekly,
+      AutoBackupFrequency.monthly => t.backup.auto.monthly,
     };
 
     return '${t.backup.auto.active} · $frequency';

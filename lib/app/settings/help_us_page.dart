@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:monekin/app/layout/page_framework.dart';
-import 'package:monekin/app/settings/purchases/donate_button.dart';
 import 'package:monekin/app/settings/widgets/display_app_icon.dart';
 import 'package:monekin/app/settings/widgets/setting_card_item.dart';
 import 'package:monekin/core/extensions/padding.extension.dart';
@@ -51,19 +50,6 @@ class _HelpUsPageState extends State<HelpUsPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SettingCardItem(
-                    title: t.more.help_us.rate_us,
-                    subtitle: t.more.help_us.rate_us_descr,
-                    icon: Icons.star_rounded,
-                    mainAxis: Axis.horizontal,
-                    onTap: () {
-                      openExternalURL(
-                        context,
-                        'https://play.google.com/store/apps/details?id=com.monekin.app',
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  SettingCardItem(
                     title: t.more.help_us.share,
                     subtitle: t.more.help_us.share_descr,
                     icon: Icons.share,
@@ -72,7 +58,7 @@ class _HelpUsPageState extends State<HelpUsPage> {
                       SharePlus.instance.share(
                         ShareParams(
                           text:
-                              '${t.more.help_us.share_text}: https://play.google.com/store/apps/details?id=com.monekin.app',
+                              '${t.more.help_us.share_text}: https://github.com/dmitriyshock/Shocknight-Finance/releases',
                         ),
                       );
                     },
@@ -85,14 +71,13 @@ class _HelpUsPageState extends State<HelpUsPage> {
                     onTap: () {
                       openExternalURL(
                         context,
-                        'https://github.com/enrique-lozano/Monekin/issues/new/choose',
+                        'https://github.com/dmitriyshock/Shocknight-Finance/issues',
                       );
                     },
                   ),
                 ],
               ),
             ),
-            const DonateButton(),
           ],
         ),
       ),

@@ -1,15 +1,12 @@
 /// How often the automatic backups are made
 enum AutoBackupFrequency {
-  daily(Duration(days: 1), requiresPlus: true),
+  daily(Duration(days: 1)),
   weekly(Duration(days: 7)),
   monthly(Duration(days: 30));
 
-  const AutoBackupFrequency(this.interval, {this.requiresPlus = false});
+  const AutoBackupFrequency(this.interval);
 
   final Duration interval;
-
-  /// Whether the frequency is only available with Monekin Plus
-  final bool requiresPlus;
 
   /// The frequency saved in the settings, weekly if there is none
   static AutoBackupFrequency fromSetting(String? value) => values.firstWhere(

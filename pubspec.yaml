@@ -1,5 +1,5 @@
 name: monekin
-description: The best personal finance controller on the market. Learn to save and manage your finances with Monekin.
+description: Shocknight Finance — локальный менеджер личных финансов на основе Monekin.
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -13,7 +13,7 @@ publish_to: 'none'
 # The X represents the major releases, and can be up to infinity. Never start by a zero
 # The Y represents the minor releases, and can be up to 99. Always start by a zero
 # The Z represents the patch releases, and can be up to 999. Always start by a zero
-version: 11.0.0+1100000
+version: 1.0.0+1
 
 environment:
   flutter: '>=3.47.0 <3.48.0'
@@ -33,6 +33,15 @@ dependencies:
   path: ^1.8.2
   async: ^2.13.1
   rxdart: ^0.28.0
+
+  # Shocknight Finance: document formats, OAuth/OIDC and encrypted backups
+  archive: ^4.0.9
+  crypto: ^3.0.7
+  cryptography: ^2.9.0
+  html: ^0.15.6
+  jose: ^0.3.8
+  pdf: ^3.12.0
+  xml: ^7.0.1
 
   # i18n
   intl: ^0.20.2
@@ -61,7 +70,6 @@ dependencies:
   dynamic_color: ^2.1.0
   copy_with_extension: ^18.0.0
   freezed_annotation: ^3.1.0
-  purchases_flutter: ^12.2.0
   flutter_colorpicker: ^1.1.0
   smooth_page_indicator: ^3.0.0
   another_flushbar: ^2.2.4

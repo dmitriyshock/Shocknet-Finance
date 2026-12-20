@@ -69,10 +69,7 @@ void main() {
     });
   });
 
-  test('only daily requires Plus', () {
-    expect(AutoBackupFrequency.values.where((f) => f.requiresPlus), [
-      AutoBackupFrequency.daily,
-    ]);
+  test('daily is persisted', () {
     expect(AutoBackupFrequency.fromSetting('daily'), AutoBackupFrequency.daily);
   });
 
