@@ -41,7 +41,7 @@ class FrankfurterClient {
           uri,
           headers: const {
             'Accept': 'application/json',
-            'User-Agent': 'Monekin (https://github.com/enrique-lozano/Monekin)',
+            'User-Agent': 'Shocknight Finance (https://github.com/dmitriyshock/Shocknight-Finance)',
           },
         )
         .timeout(_timeout);

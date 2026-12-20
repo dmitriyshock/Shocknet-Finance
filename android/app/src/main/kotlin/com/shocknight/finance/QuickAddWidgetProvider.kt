@@ -1,4 +1,4 @@
-package com.monekin.app
+package com.shocknight.finance
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -22,7 +22,7 @@ class QuickAddWidgetProvider : HomeWidgetProvider() {
         val pendingIntent = HomeWidgetLaunchIntent.getActivity(
             context,
             MainActivity::class.java,
-            Uri.parse("monekin://quick-add"),
+            Uri.parse("shocknight://quick-add"),
         )
 
         val theme = WidgetTheme.from(context, widgetData)

@@ -1,4 +1,4 @@
-package com.monekin.app
+package com.shocknight.finance
 
 import android.app.Activity
 import android.app.AlertDialog

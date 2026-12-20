@@ -27,8 +27,8 @@ class HomeWidgetService {
   HomeWidgetService._();
   static final HomeWidgetService instance = HomeWidgetService._();
 
-  static const _quickAddUri = 'monekin://quick-add';
-  static const _androidPackage = 'com.monekin.app';
+  static const _quickAddUri = 'shocknight://quick-add';
+  static const _androidPackage = 'com.shocknight.finance';
   static const _providers = [
     'QuickAddWidgetProvider',
     'ThisMonthWidgetProvider',

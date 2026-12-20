@@ -1,4 +1,4 @@
-package com.monekin.app
+package com.shocknight.finance
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
@@ -36,7 +36,7 @@ class ThisMonthWidgetProvider : HomeWidgetProvider() {
                 HomeWidgetLaunchIntent.getActivity(
                     context,
                     MainActivity::class.java,
-                    Uri.parse("monekin://budget/${budgetId ?: ""}"),
+                    Uri.parse("shocknight://budget/${budgetId ?: ""}"),
                 ),
             )
             theme?.apply(views)

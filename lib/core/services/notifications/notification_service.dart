@@ -33,8 +33,8 @@ class NotificationService {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         windows: WindowsInitializationSettings(
-          appName: 'Monekin',
-          appUserModelId: 'com.monekin.app',
+          appName: 'Shocknight Finance',
+          appUserModelId: 'com.shocknight.finance',
           guid: '74995651-f5b2-4012-99a3-ae5918ed8bda',
         ),
       ),

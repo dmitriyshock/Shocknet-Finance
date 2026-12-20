@@ -1,4 +1,4 @@
-package com.monekin.app
+package com.shocknight.finance
 
 import android.content.Context
 import android.content.SharedPreferences

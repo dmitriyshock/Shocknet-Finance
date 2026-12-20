@@ -102,7 +102,7 @@ class WhatsNewSheet extends StatelessWidget {
                 label: Text(t.whats_new.full_notes),
                 onPressed: () => openExternalURL(
                   context,
-                  'https://github.com/enrique-lozano/Monekin/releases/tag/v${notes.version}',
+                  'https://github.com/dmitriyshock/Shocknight-Finance/releases/tag/v${notes.version}',
                 ),
               ),
             ),
