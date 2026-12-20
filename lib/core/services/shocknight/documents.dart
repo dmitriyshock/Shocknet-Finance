@@ -50,7 +50,8 @@ class DocumentInput {
         (bytes.length > 2 &&
             bytes[0] == 255 &&
             (bytes[1] & 0xe0) == 0xe0 &&
-            (bytes[1] & 6) != 0))
+            (bytes[1] & 6) == 2 &&
+            (bytes[1] & 24) != 8))
       return 'mp3';
     if (_signature([0x1a, 0x45, 0xdf, 0xa3])) return 'webm';
     return null;
