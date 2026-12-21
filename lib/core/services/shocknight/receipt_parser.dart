@@ -339,6 +339,7 @@ class ReceiptParser {
       'subscription',
       'accountId',
       'destinationId',
+      'payments',
       'bankId',
       'dateOnly',
     };
@@ -348,6 +349,20 @@ class ReceiptParser {
     if (row['totalMinor'] is! int ||
         (row['discountMinor'] != null && row['discountMinor'] is! int)) {
       throw const FormatException('kopecks');
+    }
+    final payments = row['payments'] ?? [];
+    if (payments is! List ||
+        payments.length > 12 ||
+        payments.any(
+          (p) =>
+              p is! Map ||
+              p.length != 2 ||
+              p['accountId'] is! String ||
+              (p['accountId'] as String).trim().isEmpty ||
+              (p['accountId'] as String).length > 128 ||
+              p['amountMinor'] is! int,
+        )) {
+      throw const FormatException('payments');
     }
     final items = row['items'] ?? [];
     if (items is! List || items.length > 1000) {

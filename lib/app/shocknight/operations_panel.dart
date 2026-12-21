@@ -212,7 +212,8 @@ class OperationsPanel extends StatefulWidget {
   });
   final AppDB db;
   final int revision;
-  final VoidCallback onStatement, onExport;
+  final VoidCallback onStatement;
+  final void Function(ReportWindow, ReportFilter, FlowKind?) onExport;
   @override
   State<OperationsPanel> createState() => _OperationsPanelState();
 }
@@ -260,7 +261,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
           }),
           SettingRow(Icons.ios_share_rounded, t.sf.export, () {
             Navigator.pop(ctx);
-            widget.onExport();
+            widget.onExport(window, filter, kind);
           }),
           SettingRow(Icons.autorenew_rounded, t.sf.recurring, () {
             Navigator.pop(ctx);
