@@ -293,6 +293,12 @@ class HistoryService {
       if ((await snapshot(chats: data.chats)).fingerprint != expected)
         throw const FormatException('changed');
       await db.customStatement('PRAGMA defer_foreign_keys=ON');
+      await db.customStatement(
+        "UPDATE sf_sync SET enabled=0 WHERE id LIKE 'drive:%'",
+      );
+      await db.customStatement(
+        "UPDATE userSettings SET settingValue='0' WHERE settingKey='autoBackupEnabled'",
+      );
       // Stop any pending mail import from replaying obsolete cursors against
       // the new history. Reactivation must select an account again.
       await db.customStatement(

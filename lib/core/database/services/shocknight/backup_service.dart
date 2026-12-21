@@ -1,0 +1,237 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:monekin/core/database/app_db.dart';
+import 'package:monekin/core/services/shocknight/drive_api.dart';
+import 'package:monekin/core/services/shocknight/google_access.dart';
+import 'package:monekin/core/services/shocknight/network.dart';
+import 'package:monekin/core/services/shocknight/protected_file.dart';
+import 'package:monekin/core/services/shocknight/secret_vault.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
+
+import 'cloud_links.dart';
+import 'history_service.dart';
+import 'queries.dart';
+
+Future<Uint8List> _encode(HistoryData history) => Isolate.run(history.encode);
+Future<HistoryData> readHistory(Uint8List data) =>
+    Isolate.run(() => HistoryData.decode(data));
+
+/// Last pre-restore snapshot, encrypted with a dedicated random password
+/// protected by the Android Keystore. It is never a substitute for a backup
+/// whose password is known to the user on a different device.
+class RecoveryFile {
+  RecoveryFile(this.vault, {this.directory});
+  final Directory? directory;
+  final SecretVault vault;
+  static const _slot = 'recovery.password';
+  Future<File> _file() async => File(
+    path.join(
+      (directory ?? await getApplicationSupportDirectory()).path,
+      'before-restore.snb',
+    ),
+  );
+  Future<bool> available() async =>
+      await (await _file()).exists() && await vault.read(_slot) != null;
+  Future<void> save(HistoryData history) async {
+    final random = Random.secure();
+    final password =
+        await vault.read(_slot) ??
+        base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
+    final cipher = await ProtectedFile.seal(await _encode(history), password);
+    final target = await _file();
+    final tmp = File('${target.path}.tmp');
+    try {
+      await tmp.writeAsBytes(cipher, flush: true);
+      await vault.put(_slot, password);
+      await tmp.rename(target.path);
+    } finally {
+      if (await tmp.exists()) await tmp.delete();
+    }
+  }
+
+  Future<HistoryData> read() async {
+    final password = await vault.read(_slot);
+    final file = await _file();
+    if (password == null || !await file.exists())
+      throw const ServiceFailure('integrity');
+    return readHistory(
+      await ProtectedFile.open(await file.readAsBytes(), password),
+    );
+  }
+
+  Future<void> remove() async {
+    final file = await _file();
+    for (final f in [file, File('${file.path}.tmp')]) {
+      if (await f.exists()) await f.delete();
+    }
+    await vault.put(_slot, null);
+  }
+}
+
+class BackupService {
+  BackupService(this.links, {http.Client? client, RecoveryFile? recovery})
+    : client = client ?? http.Client(),
+      recovery = recovery ?? RecoveryFile(links.vault);
+  final CloudLinks links;
+  final http.Client client;
+  final RecoveryFile recovery;
+  AppDB get db => links.db;
+  HistoryService get history => HistoryService(db);
+  static const localStamp = 'backup.local.date';
+  void close() => client.close();
+  Future<Uint8List> encrypted(String password) async {
+    if (!ProtectedFile.validPassword(password))
+      throw const ServiceFailure('backup_password');
+    final snapshot = await db.transaction(() async {
+      await history.check();
+      return history.snapshot(chats: true);
+    });
+    final data = await _encode(snapshot);
+    try {
+      return await ProtectedFile.seal(data, password);
+    } finally {
+      data.fillRange(0, data.length, 0);
+    }
+  }
+
+  static Future<HistoryData> unlock(
+    Uint8List encrypted,
+    String password,
+  ) async {
+    final data = await ProtectedFile.open(encrypted, password);
+    try {
+      return await readHistory(data);
+    } finally {
+      data.fillRange(0, data.length, 0);
+    }
+  }
+
+  /// Save a private rollback point before changing live records. Keep
+  /// all cloud jobs disabled until the restored history has been reviewed.
+  Future<void> restore(
+    HistoryData data, {
+    required String expected,
+  }) => CloudLock(db).run(() async {
+    if (data.schema != db.schemaVersion)
+      throw const FormatException('history_version');
+    final before = await history.snapshot(chats: data.chats);
+    if (before.fingerprint != expected) throw const FormatException('changed');
+    await recovery.save(before);
+    await history.replace(data, expected: expected);
+    for (final s in await db.select(db.sfSync).get()) {
+      try {
+        await links.jobs.cancel(s.id);
+        if (s.id.startsWith('drive:'))
+          await links.vault.put('backup.${s.id}', null);
+      } catch (_) {
+        // The SQLite enabled flag is authoritative, even on scheduler failure.
+      }
+    }
+  });
+
+  Future<String> connect({String? key}) => CloudLock(db).run(() async {
+    final session = await links.open(
+      GoogleService.drive,
+      key: key,
+      interactive: true,
+    );
+    await DriveApi(session, client).list();
+    await links.remember(session);
+    await db.writeSql(
+      db.sfSync,
+      '''INSERT INTO sf_sync(id,frequency) VALUES(?,1440)
+      ON CONFLICT(id) DO UPDATE SET last_error=NULL''',
+      [session.key],
+    );
+    return session.key;
+  });
+  Future<T> _using<T>(
+    String key,
+    Future<T> Function(DriveApi, CloudLock) task, {
+    bool background = false,
+    bool interactive = false,
+  }) async {
+    if (!key.startsWith('drive:')) throw const ServiceFailure('wrong_account');
+    final lock = CloudLock(db);
+    return lock.run(() async {
+      try {
+        final row = await links.link(key);
+        if (row == null || background && row.enabled == 0)
+          throw const ServiceFailure('cancel');
+        final session = await links.open(
+          GoogleService.drive,
+          key: key,
+          interactive: interactive,
+        );
+        return await task(DriveApi(session, client), lock);
+      } catch (e) {
+        await links.error(key, e);
+        rethrow;
+      }
+    });
+  }
+
+  Future<List<DriveVersion>> versions(String key) =>
+      _using(key, (api, _) => api.list(), interactive: true);
+  Future<Uint8List> fetch(String key, DriveVersion version) =>
+      _using(key, (api, _) => api.download(version), interactive: true);
+
+  Future<void> automatic(
+    String key, {
+    required bool enabled,
+    int minutes = 1440,
+    String? password,
+  }) => CloudLock(db).run(() async {
+    if (!key.startsWith('drive:') || await links.link(key) == null)
+      throw const ServiceFailure('wrong_account');
+    if (![720, 1440, 4320, 10080, 43200].contains(minutes))
+      throw const FormatException('frequency');
+    final slot = 'backup.$key';
+    final current = await links.vault.read(slot);
+    if (enabled) {
+      final pass = password ?? current;
+      if (pass == null || !ProtectedFile.validPassword(pass))
+        throw const ServiceFailure('backup_password');
+      await links.vault.put(slot, pass);
+    }
+    try {
+      await links.updateJob(key, enabled: enabled, frequency: minutes);
+    } catch (_) {
+      if (enabled) await links.vault.put(slot, current);
+      rethrow;
+    }
+    if (!enabled) await links.vault.put(slot, null);
+  });
+
+  /// A successful upload creates a new immutable version. There is no
+  /// replacement, deletion or multi-device conflict resolution.
+  Future<DriveVersion> backup(
+    String key, {
+    String? password,
+    bool background = false,
+  }) => _using(
+    key,
+    (api, lock) async {
+      final pass = password ?? await links.vault.read('backup.$key');
+      if (pass == null) throw const ServiceFailure('backup_password');
+      final file = await encrypted(pass);
+      await lock.check();
+      final uploaded = await api.create(file);
+      await lock.check();
+      await db.writeSql(
+        db.sfSync,
+        'UPDATE sf_sync SET last_success=?,last_error=NULL WHERE id=?',
+        [utcNow(), key],
+      );
+      return uploaded;
+    },
+    background: background,
+    interactive: !background,
+  );
+}
