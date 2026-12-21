@@ -1,13 +1,15 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:monekin/core/database/services/user-setting/user_setting_service.dart';
+import 'package:monekin/core/services/shocknight/pin_lock.dart';
 import 'package:monekin/core/utils/logger.dart';
+import 'package:rxdart/rxdart.dart';
 
 enum AppLockAuthResult { success, failed, noCredentials }
 
-/// Locks the app behind the device authentication (biometrics, or the device
-/// PIN / pattern / password as a fallback). It relies entirely on the OS: if the
-/// device has no screen lock configured, the lock can't be enabled.
+/// Two independently optional gates. A user who enabled both can open the
+/// application with either credential. Local data never stores the PIN itself.
 class AppLockService {
   AppLockService._();
   static final AppLockService instance = AppLockService._();
@@ -20,10 +22,50 @@ class AppLockService {
   /// Whether the app is currently hidden behind the lock screen
   final ValueNotifier<bool> isLocked = ValueNotifier(false);
 
-  bool get isEnabled => appStateSettings[SettingKey.appLock] == '1';
+  static const _platform = MethodChannel('com.shocknight.finance/security');
+  static bool get android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get deviceEnabled => appStateSettings[SettingKey.appLock] == '1';
+  bool _pinEnabled = false;
+  bool get pinEnabled => _pinEnabled;
+  bool get isEnabled => deviceEnabled || pinEnabled;
+  final _protection = BehaviorSubject<bool>.seeded(false);
+  Stream<bool> get protection => _protection.stream;
 
-  /// Locks the app on startup if the lock is enabled
-  void lockIfEnabled() => isLocked.value = isEnabled;
+  Future<void> prepare() async {
+    if (android) {
+      try {
+        _pinEnabled = await PinLock.device.configured();
+      } catch (_) {
+        // A temporary Keystore failure must not grant access.
+        _pinEnabled = true;
+      }
+    }
+    isLocked.value = isEnabled;
+    await _refresh();
+  }
+
+  Future<void> _refresh() async {
+    _protection.add(isEnabled);
+    if (android) {
+      await _platform.invokeMethod<void>('secureWindow', isEnabled);
+    }
+  }
+
+  Future<void> setPin(String? code) async {
+    if (!android) throw UnsupportedError('Android');
+    if (code == null) {
+      await PinLock.device.remove();
+    } else {
+      await PinLock.device.set(code);
+    }
+    _pinEnabled = code != null;
+    await _refresh();
+  }
+
+  Future<bool> eraseLocal() async =>
+      android &&
+      (await _platform.invokeMethod<bool>('clearLocalData') ?? false);
 
   /// Whether the device can authenticate the user (it has a biometric, PIN,
   /// pattern or password configured). Always false on unsupported platforms.
@@ -60,10 +102,12 @@ class AppLockService {
     }
   }
 
-  Future<bool> setEnabled(bool value) {
-    return UserSettingService.instance.setItem(
+  Future<bool> setEnabled(bool value) async {
+    final changed = await UserSettingService.instance.setItem(
       SettingKey.appLock,
       value ? '1' : '0',
     );
+    await _refresh();
+    return changed;
   }
 }

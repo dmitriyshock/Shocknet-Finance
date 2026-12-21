@@ -117,6 +117,8 @@ class UserSettingService
   /// appearance settings are only restored if [includeAppearance] is `true`.
   Future<void> resetSettings({required bool includeAppearance}) async {
     for (final key in SettingKey.values) {
+      // Resetting visual preferences is not an authenticated lock change.
+      if (key == SettingKey.appLock) continue;
       if (!includeAppearance && _appearanceSettings.contains(key)) continue;
 
       await setItem(key, initialUserSettings[key]);

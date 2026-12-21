@@ -51,7 +51,7 @@ void main() async {
     appStateSettings[SettingKey.privateModeAtLaunch] == '1',
   );
 
-  AppLockService.instance.lockIfEnabled();
+  await AppLockService.instance.prepare();
 
   HomeWidgetService.instance.init();
 

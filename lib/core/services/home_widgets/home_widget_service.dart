@@ -7,6 +7,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:monekin/app/budgets/budget_details_page.dart';
 import 'package:monekin/core/database/services/budget/budget_service.dart';
 import 'package:monekin/core/database/services/currency/currency_service.dart';
+import 'package:monekin/core/database/services/user-setting/app_lock_service.dart';
 import 'package:monekin/core/database/services/user-setting/private_mode_service.dart';
 import 'package:monekin/core/database/services/user-setting/user_setting_service.dart';
 import 'package:monekin/core/models/budget/budget.dart';
@@ -126,11 +127,13 @@ class HomeWidgetService {
   }
 
   Stream<(List<BudgetWidgetData>, bool)> _getBudgetsData() {
-    return Rx.combineLatest3(
+    return Rx.combineLatest4(
       BudgetServive.instance.getBudgets(),
       CurrencyService.instance.ensureAndGetPreferredCurrency(),
       PrivateModeService.instance.privateModeStream,
-      (budgets, currency, isPrivate) => (budgets, currency, isPrivate),
+      AppLockService.instance.protection,
+      (budgets, currency, isPrivate, locked) =>
+          (locked ? <Budget>[] : budgets, currency, locked || isPrivate),
     ).switchMap((data) {
       final (budgets, currency, isPrivate) = data;
 

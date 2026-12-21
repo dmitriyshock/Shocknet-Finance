@@ -1,6 +1,8 @@
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monekin/app/layout/page_framework.dart';
+import 'package:monekin/app/shocknight/security_page.dart';
+import 'package:monekin/core/routes/route_utils.dart';
 import 'package:monekin/app/settings/widgets/language_selector.dart';
 import 'package:monekin/app/settings/widgets/monekin_tile_switch.dart';
 import 'package:monekin/app/settings/widgets/settings_list_utils.dart';
@@ -74,50 +76,56 @@ class _GeneralSettingsPageState extends State<GeneralSettingsPage> {
                       updateGlobalState: true,
                     );
                   } catch (e) {
-                    MonekinSnackbar.error(
-                      SnackbarParams.fromError(
-                        'There was an error persisting this setting on your device. Contact the developers for more information',
-                      ),
-                    );
+                    MonekinSnackbar.error(SnackbarParams.fromError(t.sf.error));
                   }
                 },
               ),
               ShowAllDecimalPlacesSwitch(),
               createListSeparator(context, t.settings.security.title),
-              FutureBuilder<bool>(
-                future: AppLockService.instance.isDeviceSupported(),
-                builder: (context, snapshot) {
-                  final checked =
-                      snapshot.connectionState == ConnectionState.done;
-                  final supported = snapshot.data ?? false;
-                  final enabled = AppLockService.instance.isEnabled;
+              if (AppLockService.android)
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: Text(t.sf.privacy_key),
+                  subtitle: Text(t.sf.lock_hint),
+                  onTap: () => RouteUtils.pushRoute(const SecurityPage()),
+                )
+              else
+                FutureBuilder<bool>(
+                  future: AppLockService.instance.isDeviceSupported(),
+                  builder: (context, snapshot) {
+                    final checked =
+                        snapshot.connectionState == ConnectionState.done;
+                    final supported = snapshot.data ?? false;
+                    final enabled = AppLockService.instance.deviceEnabled;
 
-                  return MonekinTileSwitch(
-                    title: t.settings.security.app_lock.title,
-                    subtitle: supported || enabled
-                        ? t.settings.security.app_lock.descr
-                        : t.settings.security.app_lock.unavailable,
-                    icon: const Icon(Icons.fingerprint),
-                    initialValue: enabled,
-                    disabled: !checked || (!supported && !enabled),
-                    onSwitch: (bool value) async {
-                      // Verify the user before changing the lock. If the device
-                      // has no screen lock anymore, allow only turning it off
-                      final result = await AppLockService.instance.authenticate(
-                        t.settings.security.app_lock.confirm_reason,
-                      );
+                    return MonekinTileSwitch(
+                      title: t.settings.security.app_lock.title,
+                      subtitle: supported || enabled
+                          ? t.settings.security.app_lock.descr
+                          : t.settings.security.app_lock.unavailable,
+                      icon: const Icon(Icons.fingerprint),
+                      initialValue: enabled,
+                      disabled: !checked || (!supported && !enabled),
+                      onSwitch: (bool value) async {
+                        // Verify the user before changing the lock. If the device
+                        // has no screen lock anymore, allow only turning it off
+                        final result = await AppLockService.instance
+                            .authenticate(
+                              t.settings.security.app_lock.confirm_reason,
+                            );
 
-                      final allowed =
-                          result == AppLockAuthResult.success ||
-                          (result == AppLockAuthResult.noCredentials && !value);
+                        final allowed =
+                            result == AppLockAuthResult.success ||
+                            (result == AppLockAuthResult.noCredentials &&
+                                !value);
 
-                      if (!allowed) throw Exception('Authentication failed');
+                        if (!allowed) throw Exception('Authentication failed');
 
-                      await AppLockService.instance.setEnabled(value);
-                    },
-                  );
-                },
-              ),
+                        await AppLockService.instance.setEnabled(value);
+                      },
+                    );
+                  },
+                ),
               MonekinTileSwitch(
                 title: t.settings.security.private_mode_at_launch,
                 subtitle: t.settings.security.private_mode_at_launch_descr,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:monekin/app/shocknight/pin_pad.dart';
 import 'package:monekin/core/database/services/user-setting/app_lock_service.dart';
 import 'package:monekin/i18n/generated/translations.g.dart';
 
@@ -18,6 +19,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   DateTime? _backgroundedAt;
   bool _authenticating = false;
+  bool _missing = false;
 
   /// Hides the content while the app is not in the foreground, so the system
   /// task preview doesn't show it
@@ -68,27 +70,33 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void _onLockChanged() {
     if (_service.isLocked.value) {
       FocusManager.instance.primaryFocus?.unfocus();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+      if (_service.deviceEnabled && !_service.pinEnabled) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _unlock());
+      }
     }
   }
 
   Future<void> _unlock() async {
-    if (_authenticating || !mounted || !_service.isLocked.value) return;
+    if (_authenticating ||
+        !mounted ||
+        !_service.isLocked.value ||
+        !_service.deviceEnabled) {
+      return;
+    }
 
     _authenticating = true;
     final result = await _service.authenticate(
       Translations.of(context).settings.security.app_lock.unlock_reason,
     );
     _authenticating = false;
+    if (!mounted) return;
 
     switch (result) {
       case AppLockAuthResult.success:
         _service.isLocked.value = false;
       case AppLockAuthResult.noCredentials:
-        // The device lock was removed after enabling the app lock: let the user
-        // in instead of locking them out forever
-        await _service.setEnabled(false);
-        _service.isLocked.value = false;
+        // A removed or unavailable credential can never grant access.
+        setState(() => _missing = true);
       case AppLockAuthResult.failed:
         break;
     }
@@ -109,7 +117,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
               child: Offstage(offstage: locked, child: child),
             ),
             if (locked)
-              _LockScreen(onUnlock: _unlock)
+              _LockScreen(onUnlock: _unlock, missing: _missing)
             else if (_obscured)
               Positioned.fill(
                 child: ColoredBox(color: Theme.of(context).colorScheme.surface),
@@ -122,35 +130,57 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 }
 
 class _LockScreen extends StatelessWidget {
-  const _LockScreen({required this.onUnlock});
+  const _LockScreen({required this.onUnlock, required this.missing});
 
   final VoidCallback onUnlock;
+  final bool missing;
 
   @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
     final colors = Theme.of(context).colorScheme;
-
+    final service = AppLockService.instance;
     return Positioned.fill(
       child: Material(
         color: colors.surface,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.lock_outline_rounded, size: 64, color: colors.primary),
-              const SizedBox(height: 16),
-              Text(
-                t.settings.security.app_lock.locked,
-                style: Theme.of(context).textTheme.titleLarge,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 52,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    t.settings.security.app_lock.locked,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 24),
+                  if (service.pinEnabled)
+                    PinPad(onSuccess: (_) => service.isLocked.value = false),
+                  if (service.deviceEnabled) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: onUnlock,
+                      icon: const Icon(Icons.fingerprint),
+                      label: Text(
+                        service.pinEnabled
+                            ? t.sf.pin_other
+                            : t.settings.security.app_lock.unlock,
+                      ),
+                    ),
+                    if (missing)
+                      Text(t.sf.lock_setup, textAlign: TextAlign.center),
+                  ],
+                ],
               ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: onUnlock,
-                icon: const Icon(Icons.fingerprint),
-                label: Text(t.settings.security.app_lock.unlock),
-              ),
-            ],
+            ),
           ),
         ),
       ),

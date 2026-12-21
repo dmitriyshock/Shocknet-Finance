@@ -18,6 +18,7 @@ import 'components.dart';
 import 'export_page.dart';
 import 'gmail_page.dart';
 import 'preferences_page.dart';
+import 'security_page.dart';
 
 class FinanceSettingsPage extends StatelessWidget {
   const FinanceSettingsPage(this.db, {super.key});
@@ -102,6 +103,7 @@ class FinanceSettingsPage extends StatelessWidget {
             ),
           ]),
           group('Shocknet Finance', [
+            row(Icons.shield_outlined, s.security, const SecurityPage()),
             row(
               Icons.palette_outlined,
               s.appearance,
