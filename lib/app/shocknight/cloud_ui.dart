@@ -4,6 +4,9 @@ import 'package:monekin/core/services/shocknight/network.dart';
 import 'components.dart';
 
 String cloudReason(String? code) => switch (code) {
+  'backup_password' => t.sf.backup_invalid,
+  'integrity' => t.sf.backup_integrity,
+  'restored' => t.sf.backup_disconnected,
   'wrong_account' => t.sf.wrong_account,
   'reauthorize' || 'google_auth' => t.sf.permission_needed,
   'google_setup' => t.sf.google_setup,

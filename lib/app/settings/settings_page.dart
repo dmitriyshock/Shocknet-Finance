@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:monekin/app/accounts/all_accounts_page.dart';
 import 'package:monekin/app/categories/categories_list_page.dart';
@@ -8,6 +10,8 @@ import 'package:monekin/app/settings/pages/general_settings.page.dart';
 import 'package:monekin/app/settings/pages/notifications_settings.page.dart';
 import 'package:monekin/app/settings/pages/transactions_settings.page.dart';
 import 'package:monekin/app/tags/tag_list.page.dart';
+import 'package:monekin/app/shocknight/backup_page.dart';
+import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/extensions/padding.extension.dart';
 import 'package:monekin/core/presentation/app_colors.dart';
 import 'package:monekin/core/presentation/widgets/transaction_filter/saved_filters_list_page.dart';
@@ -65,7 +69,11 @@ class _SettingsPageState extends State<SettingsPage> {
               title: t.more.data.display,
               subtitle: t.more.data.display_descr,
               icon: Icons.save_rounded,
-              onTap: () => RouteUtils.pushRoute(const BackupSettingsPage()),
+              onTap: () => RouteUtils.pushRoute(
+                Platform.isAndroid
+                    ? BackupPage(AppDB.instance)
+                    : const BackupSettingsPage(),
+              ),
             ),
 
             const SizedBox(height: 12),
@@ -82,9 +90,8 @@ class _SettingsPageState extends State<SettingsPage> {
               //color: Theme.of(context).colorScheme.surfaceContainer,
               child: Text(
                 t.settings.app_structures.title,
-                style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                  color: AppColors.of(context).textBody,
-                ),
+                style: Theme.of(context).textTheme.titleSmall!
+                    .copyWith(color: AppColors.of(context).textBody),
               ),
             ),
             _SettingRouteTile(
