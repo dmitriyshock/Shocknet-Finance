@@ -20,7 +20,7 @@ flutter build apk --debug
 git remote add upstream https://github.com/enrique-lozano/Monekin.git
 git remote set-url --push upstream DISABLED
 git fetch upstream --no-tags
-git switch -c feature/update-monekin develop
+git switch -c feature/update-monekin main
 git log --oneline HEAD..upstream/main
 git merge --no-commit --no-ff upstream/main
 ```

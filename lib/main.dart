@@ -237,7 +237,7 @@ class MaterialAppContainer extends StatelessWidget {
     return DynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
         return MaterialApp(
-          title: 'Shocknight Finance',
+          title: 'Shocknet Finance',
           debugShowCheckedModeBanner: false,
           color: Theme.of(context).colorScheme.primary,
           shortcuts: {...WidgetsApp.defaultShortcuts, ...appShortcuts},

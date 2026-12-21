@@ -10,7 +10,7 @@ class WhatsNewService {
   static final WhatsNewService instance = WhatsNewService._();
 
   static const _releasesApiUrl =
-      'https://api.github.com/repos/dmitriyshock/Shocknight-Finance/releases';
+      'https://api.github.com/repos/dmitriyshock/Shocknet-Finance/releases';
 
   /// Run the app with `--dart-define=WHATS_NEW_PREVIEW=true` to see the sheet
   /// on every start with sample notes, whatever the version of the app is

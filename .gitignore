@@ -75,3 +75,15 @@ app-marketplaces/screenshots/store/*
 !assets/sql/samples/v*_sample.db
 
 /android/.kotlin/
+
+# Private release material, credentials and individual financial exports
+*.keystore
+*.jks
+*.p12
+*.snb
+*.pem
+**/key.properties
+**/google-services.json
+.env
+.env.*
+!example.env

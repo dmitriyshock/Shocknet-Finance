@@ -80,7 +80,7 @@ class HistoryData {
   String get fingerprint => digestBytes(utf8.encode(jsonEncode(payload)));
   Uint8List encode() {
     final content = {
-      'format': 'shocknight.history',
+      'format': 'shocknet.history',
       'version': 1,
       'created': created.toUtc().toIso8601String(),
       ...payload,
@@ -97,7 +97,10 @@ class HistoryData {
       throw const FormatException('too_large');
     final raw = jsonDecode(utf8.decode(bytes));
     if (raw is! Map<String, dynamic> ||
-        raw['format'] != 'shocknight.history' ||
+        !const {
+          'shocknet.history',
+          'shocknight.history',
+        }.contains(raw['format']) ||
         raw['version'] != 1 ||
         raw['schema'] is! int ||
         raw['created'] is! String ||

@@ -16,7 +16,7 @@ class YahooFinanceProvider implements MarketDataProvider {
 
   // Yahoo rejects requests without a browser-like User-Agent.
   static const _headers = {
-    'User-Agent': 'Mozilla/5.0 (compatible; Shocknight-Finance/1.0; +https://github.com/dmitriyshock/Shocknight-Finance)',
+    'User-Agent': 'Mozilla/5.0 (compatible; Shocknet-Finance/1.0; +https://github.com/dmitriyshock/Shocknet-Finance)',
     'Accept': 'application/json',
   };
 

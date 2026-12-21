@@ -11,7 +11,7 @@ import 'package:monekin/core/presentation/widgets/no_results.dart';
 import 'package:monekin/core/utils/open_external_url.dart';
 import 'package:monekin/i18n/generated/translations.g.dart';
 
-const _releasesUrl = 'https://github.com/dmitriyshock/Shocknight-Finance/releases';
+const _releasesUrl = 'https://github.com/dmitriyshock/Shocknet-Finance/releases';
 
 /// The highlights of the latest versions of the app
 class WhatsNewPage extends StatefulWidget {

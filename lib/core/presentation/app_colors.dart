@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Default Shocknight accent on devices without dynamic colors.
+/// Default Shocknet accent on devices without dynamic colors.
 const brandBlue = Color(0xFF405DB0);
 
 class AppColors extends ThemeExtension<AppColors> {

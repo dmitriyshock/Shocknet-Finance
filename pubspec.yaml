@@ -1,5 +1,5 @@
 name: monekin
-description: Shocknight Finance — локальный менеджер личных финансов на основе Monekin.
+description: Shocknet Finance — локальный менеджер личных финансов на основе Monekin.
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -34,7 +34,7 @@ dependencies:
   async: ^2.13.1
   rxdart: ^0.28.0
 
-  # Shocknight Finance: document formats, OAuth/OIDC and encrypted backups
+  # Shocknet Finance: document formats, OAuth/OIDC and encrypted backups
   archive: ^4.0.9
   crypto: ^3.0.7
   cryptography: ^2.9.0

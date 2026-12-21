@@ -58,7 +58,7 @@ class _HelpUsPageState extends State<HelpUsPage> {
                       SharePlus.instance.share(
                         ShareParams(
                           text:
-                              '${t.more.help_us.share_text}: https://github.com/dmitriyshock/Shocknight-Finance/releases',
+                              '${t.more.help_us.share_text}: https://github.com/dmitriyshock/Shocknet-Finance/releases',
                         ),
                       );
                     },
@@ -71,7 +71,7 @@ class _HelpUsPageState extends State<HelpUsPage> {
                     onTap: () {
                       openExternalURL(
                         context,
-                        'https://github.com/dmitriyshock/Shocknight-Finance/issues',
+                        'https://github.com/dmitriyshock/Shocknet-Finance/issues',
                       );
                     },
                   ),

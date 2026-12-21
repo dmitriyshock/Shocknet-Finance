@@ -96,7 +96,7 @@ class PlanAttempt {
 
   Uri get authorize => Uri.https('auth.openai.com', '/api/accounts/authorize', {
     'client_id': previous?.clientId ?? _dynamic,
-    if (previous == null) 'agent_name_hint': 'Shocknight Finance',
+    if (previous == null) 'agent_name_hint': 'Shocknet Finance',
     'ext_agent_host_id': hostId,
     if (previous?.idToken != null) 'id_token_hint': previous!.idToken!,
     if (previous?.email != null) 'login_hint': previous!.email!,
@@ -264,7 +264,7 @@ class PlanSignIn {
                   charset: 'utf-8',
                 );
                 response.write(
-                  'Shocknight Finance · Вернитесь в приложение для завершения входа.',
+                  'Shocknet Finance · Вернитесь в приложение для завершения входа.',
                 );
                 callback.complete(url);
               }

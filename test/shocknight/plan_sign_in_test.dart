@@ -25,7 +25,7 @@ void main() {
     final q = p.authorize.queryParameters;
     expect(q['code_challenge_method'], 'S256');
     expect(q['client_id'], 'dynamic_agent_client');
-    expect(q['agent_name_hint'], 'Shocknight Finance');
+    expect(q['agent_name_hint'], 'Shocknet Finance');
     expect(q['code_challenge'], pkceChallenge(p.verifier));
     expect(q['state'], isNot(PlanAttempt(redirect, 'host').state));
     expect(q['scope'], contains('chatgpt.tokens.use.direct'));

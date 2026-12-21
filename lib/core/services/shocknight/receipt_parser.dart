@@ -294,7 +294,11 @@ class ReceiptParser {
   }
 
   List<FinanceDraft> _json(Object? json, DraftSource source) {
-    if (json is Map<String, dynamic> && json['format'] == 'shocknight.import') {
+    if (json is Map<String, dynamic> &&
+        const {
+          'shocknet.import',
+          'shocknight.import',
+        }.contains(json['format'])) {
       if (json['version'] != 1 || json['operations'] is! List) {
         throw const FormatException('version');
       }

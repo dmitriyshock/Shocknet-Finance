@@ -72,7 +72,7 @@ class _AboutPageState extends State<AboutPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              snapshot.data?.appName.capitalize() ?? 'Shocknight Finance',
+                              snapshot.data?.appName.capitalize() ?? 'Shocknet Finance',
                               style: Theme.of(context).textTheme.headlineMedium,
                             ),
                             Text(
@@ -120,14 +120,14 @@ class _AboutPageState extends State<AboutPage> {
               onTap: () {
                 openExternalURL(
                   context,
-                  'https://github.com/dmitriyshock/Shocknight-Finance/issues',
+                  'https://github.com/dmitriyshock/Shocknet-Finance/issues',
                 );
               },
             ),
             buildLinkItem(
               t.more.about_us.project.contact,
               onTap: () {
-                openExternalURL(context, 'https://github.com/dmitriyshock/Shocknight-Finance');
+                openExternalURL(context, 'https://github.com/dmitriyshock/Shocknet-Finance');
               },
             ),
             createListSeparator(context, t.more.about_us.legal.display),
@@ -136,7 +136,7 @@ class _AboutPageState extends State<AboutPage> {
               onTap: () {
                 openExternalURL(
                   context,
-                  'https://github.com/dmitriyshock/Shocknight-Finance/blob/main/LICENSE',
+                  'https://github.com/dmitriyshock/Shocknet-Finance/blob/main/LICENSE',
                 );
               },
             ),
@@ -145,7 +145,7 @@ class _AboutPageState extends State<AboutPage> {
               onTap: () {
                 openExternalURL(
                   context,
-                  'https://github.com/dmitriyshock/Shocknight-Finance/blob/main/docs/PRIVACY_POLICY.md',
+                  'https://github.com/dmitriyshock/Shocknet-Finance/blob/main/docs/PRIVACY_POLICY.md',
                 );
               },
             ),

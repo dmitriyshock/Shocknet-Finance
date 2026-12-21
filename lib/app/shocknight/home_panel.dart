@@ -60,7 +60,7 @@ class HomePanel extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text.rich(
                   TextSpan(
-                    text: 'Shocknight',
+                    text: 'Shocknet',
                     style: context.heading.copyWith(
                       fontSize: 21.5,
                       letterSpacing: -.65,

@@ -181,7 +181,7 @@
     "select-your-currency": "Выберите валюту",
     "welcome.subtitle": "Личные финансы под рукой",
     "welcome.subtitle2": "Открытый код и локальный учёт",
-    "welcome.footer": "Ознакомьтесь с <a href='https://github.com/dmitriyshock/Shocknight-Finance/blob/main/docs/PRIVACY_POLICY.md'>политикой конфиденциальности</a> и <a href='https://github.com/dmitriyshock/Shocknight-Finance/blob/main/docs/TERMS_OF_USE.md'>условиями использования</a>",
+    "welcome.footer": "Ознакомьтесь с <a href='https://github.com/dmitriyshock/Shocknet-Finance/blob/main/docs/PRIVACY_POLICY.md'>политикой конфиденциальности</a> и <a href='https://github.com/dmitriyshock/Shocknet-Finance/blob/main/docs/TERMS_OF_USE.md'>условиями использования</a>",
     "offline.descr.title": "Локальные данные",
     "offline.descr": "История хранится на этом устройстве. После удаления приложения или смены телефона восстановить её можно только из резервной копии. Создавайте копии регулярно.",
     "offline.start": "Начать",
@@ -191,7 +191,7 @@
     "sl2Descr": "Финансовый учёт работает без интернета. Внешние сервисы можно подключить отдельно.",
     "sl2Descr2": "Исходный код открыт. Вы можете изучить его и предложить изменения.",
     "lastSlideTitle": "Всё готово",
-    "lastSlideDescr": "В Shocknight Finance можно следить за расходами, планировать бюджет и откладывать деньги на свои цели.",
+    "lastSlideDescr": "В Shocknet Finance можно следить за расходами, планировать бюджет и откладывать деньги на свои цели.",
     "lastSlideDescr2": "Предложения и сообщения об ошибках можно оставить на GitHub.",
     "START-OPTIONS": {
       "title": "С чего начнём?",
@@ -1580,7 +1580,7 @@
         "section": "Язык и текст",
         "title": "Язык приложения",
         "descr": "Язык интерфейса",
-        "help": "Для участия в переводе откройте <a href='https://github.com/dmitriyshock/Shocknight-Finance/tree/main/lib/i18n'>руководство</a>"
+        "help": "Для участия в переводе откройте <a href='https://github.com/dmitriyshock/Shocknet-Finance/tree/main/lib/i18n'>руководство</a>"
       },
       "LOCALE": {
         "title": "Регион",
@@ -1604,8 +1604,8 @@
         "descr": "Вход по отпечатку, лицу, PIN-коду, графическому ключу или паролю устройства",
         "unavailable": "Сначала настройте блокировку экрана на устройстве",
         "confirm_reason": "Подтвердите личность для изменения блокировки",
-        "unlock_reason": "Разблокируйте Shocknight Finance",
-        "locked": "Shocknight Finance заблокирован",
+        "unlock_reason": "Разблокируйте Shocknet Finance",
+        "locked": "Shocknet Finance заблокирован",
         "unlock": "Разблокировать"
       },
       "private_mode_at_launch": "Скрывать суммы при запуске",
@@ -1722,18 +1722,18 @@
       "PROJECT": {
         "display": "Проект",
         "contributors": "Участники",
-        "contributors.descr": "Разработчики Shocknight Finance и исходного проекта Monekin",
+        "contributors.descr": "Разработчики Shocknet Finance и исходного проекта Monekin",
         "contact": "Связаться"
       }
     },
     "HELP_US": {
       "display": "Помочь проекту",
-      "description": "Как помочь развитию Shocknight Finance",
+      "description": "Как помочь развитию Shocknet Finance",
       "rate-us": "Оценить",
       "rate-us.descr": "Поделитесь впечатлениями",
-      "share": "Поделиться Shocknight Finance",
+      "share": "Поделиться Shocknet Finance",
       "share.descr": "Расскажите о приложении близким",
-      "share.text": "Скачать Shocknight Finance для учёта личных финансов",
+      "share.text": "Скачать Shocknet Finance для учёта личных финансов",
       "thanks": "Спасибо!",
       "thanks_long": "Спасибо за участие в развитии проектов с открытым кодом.",
       "donate": "Поддержать проект",
@@ -1749,7 +1749,7 @@
     "and_more": "…и другие изменения",
     "full_notes": "Все изменения",
     "got_it": "Понятно",
-    "page_subtitle": "Список изменений и исправлений для каждой версии доступен <a href='https://github.com/dmitriyshock/Shocknight-Finance/releases'>на GitHub</a>.",
+    "page_subtitle": "Список изменений и исправлений для каждой версии доступен <a href='https://github.com/dmitriyshock/Shocknet-Finance/releases'>на GitHub</a>.",
     "load_error": "Не удалось загрузить список изменений",
     "view_on_github": "Открыть на GitHub",
     "about_entry": "Что нового"
@@ -1765,13 +1765,13 @@
     "inactivity_title": "Пора записать операции",
     "inactivity_body": "Последняя операция добавлена {{days}} дн. назад",
     "auto_backup_failed_title": "Не удалось создать автоматическую копию",
-    "auto_backup_failed_body": "Откройте Shocknight Finance и проверьте папку для копий"
+    "auto_backup_failed_body": "Откройте Shocknet Finance и проверьте папку для копий"
   },
   "HOME_WIDGETS": {
     "quick_add": "Новая операция",
-    "open_app": "Открыть Shocknight Finance",
+    "open_app": "Открыть Shocknet Finance",
     "choose_budget": "Выберите бюджет",
-    "no_budgets": "Сначала создайте бюджет в Shocknight Finance"
+    "no_budgets": "Сначала создайте бюджет в Shocknet Finance"
   },
   "SF": {
     "home": "Главная",

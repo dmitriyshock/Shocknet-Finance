@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Shocknight Finance</string>
+    <string name="app_name">Shocknet Finance</string>
     <string name="widget_quick_add_name">Быстрое добавление</string>
-    <string name="widget_quick_add_description">Создать операцию в Shocknight Finance</string>
+    <string name="widget_quick_add_description">Создать операцию в Shocknet Finance</string>
     <string name="widget_this_month_name">За месяц</string>
     <string name="widget_this_month_description">Расходы и доступный бюджет за текущий период</string>
     <string name="widget_quick_add_label">Новая операция</string>
-    <string name="widget_open_app">Открыть Shocknight Finance</string>
+    <string name="widget_open_app">Открыть Shocknet Finance</string>
     <string name="widget_choose_budget">Выберите бюджет</string>
-    <string name="widget_no_budgets">Сначала создайте бюджет в Shocknight Finance</string>
+    <string name="widget_no_budgets">Сначала создайте бюджет в Shocknet Finance</string>
 </resources>

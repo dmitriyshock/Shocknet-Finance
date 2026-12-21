@@ -46,7 +46,7 @@ class IntroPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Shocknight Finance',
+          'Shocknet Finance',
           style: Theme.of(
             context,
           ).textTheme.headlineLarge!.copyWith(fontWeight: FontWeight.bold),

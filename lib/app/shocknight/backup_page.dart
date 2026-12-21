@@ -148,7 +148,7 @@ class _BackupPageState extends State<BackupPage> {
         .substring(0, 19)
         .replaceAll(':', '-');
     if (!await widget.documents.save(
-      'Shocknight-$stamp.snb',
+      'Shocknet-$stamp.snb',
       'application/octet-stream',
       bytes,
     ))

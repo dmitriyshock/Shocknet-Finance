@@ -25,7 +25,7 @@ class DriveApi {
   static const _host = 'www.googleapis.com';
   static const _path = '/drive/v3/files';
   static const _upload = '/upload/drive/v3/files';
-  static const _marker = 'shocknight-finance-v1';
+  static const _marker = 'shocknet-finance-v1';
   static const _fields = 'id,createdTime,size,sha256Checksum,appProperties';
   static const _timeout = Duration(minutes: 2);
   static final _id = RegExp(r'^[A-Za-z0-9_-]{1,200}$');
@@ -115,7 +115,7 @@ class DriveApi {
       q.bodyBytes = utf8.encode(
         jsonEncode({
           'name':
-              'Shocknight-${DateTime.now().toUtc().millisecondsSinceEpoch}.snb',
+              'Shocknet-${DateTime.now().toUtc().millisecondsSinceEpoch}.snb',
           'mimeType': 'application/octet-stream',
           'parents': ['appDataFolder'],
           'appProperties': {'format': _marker, 'sha256': digest},
