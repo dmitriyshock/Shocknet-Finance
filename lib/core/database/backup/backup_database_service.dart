@@ -7,12 +7,14 @@ import 'package:intl/intl.dart';
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/backup/auto_backup_service.dart';
 import 'package:monekin/core/database/services/app-data/app_data_service.dart';
-import 'package:monekin/core/database/services/taxonomy/taxonomy_service.dart';
+import 'package:monekin/core/database/services/shocknight/backup_service.dart';
+import 'package:monekin/core/database/services/shocknight/cloud_links.dart';
+import 'package:monekin/core/database/services/shocknight/history_service.dart';
+import 'package:monekin/core/database/services/shocknight/legacy_import.dart';
 import 'package:monekin/core/database/services/transaction/transaction_service.dart';
 import 'package:monekin/core/database/services/user-setting/user_setting_service.dart';
 import 'package:monekin/core/models/account/account.dart';
 import 'package:monekin/core/models/transaction/transaction.dart';
-import 'package:monekin/core/utils/logger.dart';
 import 'package:monekin/main.dart';
 import 'package:path/path.dart' as path;
 
@@ -46,8 +48,19 @@ class BackupDatabaseService {
     return file.writeAsBytes(dbFileInBytes, mode: FileMode.write);
   }
 
-  Future<Uint8List> getDbFileInBytes() async =>
-      File(await db.databasePath).readAsBytes();
+  Future<Uint8List> getDbFileInBytes() async {
+    // SQLite writes a consistent snapshot including committed WAL pages.
+    final directory = await Directory.systemTemp.createTemp(
+      'shocknight-export-',
+    );
+    try {
+      final output = File(path.join(directory.path, 'history.db'));
+      await db.customStatement('VACUUM INTO ?', [output.path]);
+      return await output.readAsBytes();
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  }
 
   /// Saves when the last backup of the database was made and how many
   /// transactions it had, to know later how many changes are not backed up.
@@ -168,65 +181,20 @@ class BackupDatabaseService {
       return false;
     }
 
-    // Delete the previous database
-    String dbPath = await db.databasePath;
-
-    final currentDBContent = await File(dbPath).readAsBytes();
-
-    // Load the new database
-    await File(
-      dbPath,
-    ).writeAsBytes(await selectedFile.readAsBytes(), mode: FileMode.write);
-
-    try {
-      final dbVersion = int.parse(
-        (await AppDataService.instance
-            .getAppDataItem(AppDataKey.dbVersion)
-            .first)!,
-      );
-
-      if (dbVersion < db.schemaVersion) {
-        await db.migrateDB(dbVersion, db.schemaVersion);
+    if (await selectedFile.length() > maxHistoryBytes)
+      throw const FormatException('too_large');
+    final data = await LegacyImport.read(db, await selectedFile.readAsBytes());
+    final history = HistoryService(db);
+    final expected = (await history.snapshot(chats: data.chats)).fingerprint;
+    if (Platform.isAndroid) {
+      final backup = BackupService(CloudLinks(db));
+      try {
+        await backup.restore(data, expected: expected);
+      } finally {
+        backup.close();
       }
-
-      // The imported database may predate the classification taxonomies
-      // (an old backup, or one just migrated from v12): seed the built-in
-      // taxonomies when they're missing. No-op when they already exist.
-      await TaxonomyService.instance.ensureSeeded();
-
-      db.markTablesUpdated(db.allTables);
-    } catch (e) {
-      Logger.printDebug('Error\n: $e');
-
-      if (e is MigrationFailedException) {
-        // Try restore the previous success migration:
-
-        final previousDbBackupPath = path.join(
-          path.dirname(dbPath),
-          '${path.basenameWithoutExtension(dbPath)}.pre_import_backup.db',
-        );
-
-        await File(
-          previousDbBackupPath,
-        ).writeAsBytes(currentDBContent, mode: FileMode.write);
-
-        Logger.printDebug(
-          'Previous database saved at $previousDbBackupPath before keeping '
-          'the partially-migrated import.',
-        );
-
-        db.markTablesUpdated(db.allTables);
-
-        // Surface the real cause instead of the generic message.
-        rethrow;
-      }
-
-      // The file isn't a valid Monekin database at all: fully revert so the
-      // app keeps working with the user's original data.
-      await File(dbPath).writeAsBytes(currentDBContent, mode: FileMode.write);
-      db.markTablesUpdated(db.allTables);
-
-      throw Exception('The database is invalid or could not be readed');
+    } else {
+      await history.replace(data, expected: expected);
     }
 
     // The cached settings and app data still belong to the replaced database
