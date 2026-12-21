@@ -2351,6 +2351,27 @@
     "erase_external": "Disconnect accounts first to revoke access at the provider.",
     "erase_failed": "Use Android Settings → Apps → Shocknet Finance → Storage → Clear data.",
     "security_both": "Either Android authentication or the app PIN can unlock the app.",
-    "privacy_key": "Local protection"
+    "privacy_key": "Local protection",
+    "check_version": "Check for updates",
+    "check_reason": "Contact GitHub only when you tap. No account or financial information is sent.",
+    "check_open": "Open release",
+    "check_latest": "Your version is up to date.",
+    "check_new": "Version {{version}} is available",
+    "check_none": "No published APK yet.",
+    "check_error": "Could not check for updates. Check your connection and try again later.",
+    "check_info": "Download the APK on GitHub and install over the current version. If Android rejects the update, keep your data and check the package and signature.",
+    "about_source": "Source code",
+    "about_changes": "Changelog",
+    "about_origin": "Based on Monekin by Enrique Lozano, Lozin Technologies and contributors. Independent distribution, provided without warranty.",
+    "about_project": "Project",
+    "about_legal": "Licence and privacy",
+    "about_tagline": "Personal finance on your device",
+    "about_version": "Version {{version}} · Build {{code}}",
+    "about_licenses": "Third-party components",
+    "about_privacy": "Privacy policy",
+    "about_issue": "Report a problem",
+    "about_issue_detail": "Remove any receipts, keys and personal information before submitting.",
+    "about_credits": "Original project and authors",
+    "link_error": "Could not open the link"
   }
 }
