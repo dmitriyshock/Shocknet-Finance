@@ -34,6 +34,13 @@ extension FinanceQueries on AppDB {
     List<Object?> args = const [],
   ]) => customUpdate(sql, variables: sqlValues(args), updates: {table});
 
+  Future<bool> hasBankClaim(String tx) async =>
+      await firstRow(
+        "SELECT 1 FROM sf_claims WHERE tx=? AND fingerprint LIKE 'bank:%' LIMIT 1",
+        [tx],
+      ) !=
+      null;
+
   Future<String?> option(String key) async => (await firstRow(
     'SELECT setting FROM sf_settings WHERE name=?',
     [key],

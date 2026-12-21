@@ -587,6 +587,10 @@ class LedgerService {
           [id],
         );
         if (row == null) throw const FormatException('missing_item');
+        if (!(await CategoryMatcher.load(db))
+            .allowed(categoryId, FlowKind.expense)) {
+          throw const FormatException('category');
+        }
         await CategoryMatcher.remember(
           db,
           'item',
@@ -706,7 +710,13 @@ class LedgerService {
         receipt,
       ]);
     }
-    db.markTablesUpdated({db.sfItems, db.sfLedger, db.sfImports});
+    db.markTablesUpdated({
+      db.accounts,
+      db.sfItems,
+      db.sfLedger,
+      db.sfImports,
+      db.sfClaims,
+    });
   });
   Future<FinanceDraft> draftFor(String tx) async {
     final r = await db.firstRow(
@@ -815,6 +825,12 @@ class LedgerService {
                 before.source == DraftSource.bank ||
                 before.refundOf != null) &&
             d.totalMinor != before.totalMinor)) {
+      throw const FormatException('linked');
+    }
+    if ((before.accountId != d.accountId ||
+            d.totalMinor != before.totalMinor) &&
+        (before.source == DraftSource.bank || await db.hasBankClaim(tx))) {
+      // Bank IDs are scoped to this account and must not silently change owner.
       throw const FormatException('linked');
     }
     if (d.totalMinor != before.totalMinor) {
@@ -929,6 +945,12 @@ class LedgerService {
     await db.writeSql(db.sfReceipts, 'DELETE FROM sf_receipts WHERE id=?', [
       id,
     ]);
-    db.markTablesUpdated({db.sfLedger, db.sfItems, db.sfClaims, db.sfImports});
+    db.markTablesUpdated({
+      db.accounts,
+      db.sfLedger,
+      db.sfItems,
+      db.sfClaims,
+      db.sfImports,
+    });
   });
 }

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/account/account_service.dart';
 import 'package:monekin/core/database/services/account/holding_service.dart';
+import 'package:monekin/core/database/services/shocknight/ledger_links.dart';
+import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 import 'package:monekin/core/database/utils/drift_utils.dart';
 import 'package:monekin/core/models/account/account.dart';
 import 'package:monekin/core/models/transaction/transaction.dart';
@@ -23,16 +25,15 @@ class TransactionQueryStatResult {
   });
 }
 
-typedef TransactionQueryOrderBy =
-    OrderBy Function(
-      Transactions transaction,
-      Accounts account,
-      Currencies accountCurrency,
-      Accounts receivingAccount,
-      Currencies receivingAccountCurrency,
-      Categories c,
-      Categories,
-    );
+typedef TransactionQueryOrderBy = OrderBy Function(
+  Transactions transaction,
+  Accounts account,
+  Currencies accountCurrency,
+  Accounts receivingAccount,
+  Currencies receivingAccountCurrency,
+  Categories c,
+  Categories,
+);
 
 class TransactionService {
   final AppDB db;
@@ -55,15 +56,11 @@ class TransactionService {
     return toReturn;
   }
 
-  Future<int> updateTransaction(TransactionInDB transaction) async {
-    final toReturn = await db.update(db.transactions).replace(transaction);
+  Future<int> updateTransaction(TransactionInDB transaction) =>
+      LedgerLinks(db).replace(transaction);
 
-    // To update the getAccountsData() function results
-    // TODO: Check why we need this. The function already listen to changes in the transactions table
-    db.markTablesUpdated([db.accounts]);
-
-    return toReturn ? 1 : 0;
-  }
+  Future<void> deleteSelection(Iterable<String> ids) =>
+      LedgerLinks(db).deleteGroup(ids, deleteTransaction);
 
   /// Updates a recurrent transaction to its next payment iteration.
   ///
@@ -84,7 +81,14 @@ class TransactionService {
     );
   }
 
-  Future<int> deleteTransaction(String transactionId) async {
+  Future<int> deleteTransaction(
+    String transactionId,
+  ) => db.transaction(() async {
+    if (await LedgerLinks(db).hasLink(transactionId)) {
+      await LedgerService(db).removePayment(transactionId);
+      db.markTablesUpdated([db.accounts]);
+      return 1;
+    }
     final tx = await (db.select(
       db.transactions,
     )..where((tbl) => tbl.id.equals(transactionId))).getSingleOrNull();
@@ -114,7 +118,7 @@ class TransactionService {
     }
 
     return n;
-  }
+  });
 
   Stream<List<MoneyTransaction>> getTransactionsFromPredicate({
     Expression<bool> Function(
@@ -402,16 +406,15 @@ class TransactionService {
   Stream<MoneyTransaction?> getTransactionById(String id) {
     return db
         .getTransactionsWithFullData(
-          predicate:
-              (
-                transaction,
-                account,
-                accountCurrency,
-                receivingAccount,
-                receivingAccountCurrency,
-                c,
-                p6,
-              ) => transaction.id.equals(id),
+          predicate: (
+            transaction,
+            account,
+            accountCurrency,
+            receivingAccount,
+            receivingAccountCurrency,
+            c,
+            p6,
+          ) => transaction.id.equals(id),
           limit: (t, a, accountCurrency, ra, receivingAccountCurrency, c, pc) =>
               Limit(1, 0),
         )

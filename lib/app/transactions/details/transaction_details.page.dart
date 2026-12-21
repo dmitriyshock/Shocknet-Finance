@@ -6,9 +6,12 @@ import 'package:monekin/app/debts/debt_details_page.dart';
 import 'package:monekin/app/layout/page_framework.dart';
 import 'package:monekin/app/securities/security_details_page.dart';
 import 'package:monekin/app/securities/widgets/security_avatar.dart';
+import 'package:monekin/app/shocknight/payment_page.dart';
 import 'package:monekin/app/transactions/details/utils/show_pay_modal.dart';
 import 'package:monekin/app/transactions/details/widgets/translucent_transaction_status_card.dart';
+import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/account/asset_service.dart';
+import 'package:monekin/core/database/services/shocknight/ledger_links.dart';
 import 'package:monekin/core/database/services/account/security_service.dart';
 import 'package:monekin/core/database/services/currency/currency_service.dart';
 import 'package:monekin/core/database/services/debts/debt_service.dart';
@@ -132,7 +135,9 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
       child: ListTile(
         enabled: isNext,
         contentPadding: const EdgeInsets.only(left: 16, right: 6),
-        tileColor: transaction.nextPayStatus!.color(context).withOpacity(0.1),
+        tileColor: transaction.nextPayStatus!
+            .color(context)
+            .withValues(alpha: 0.1),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         leading: Icon(
           isNext ? transaction.nextPayStatus!.icon : Icons.access_time,
@@ -153,7 +158,8 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
           children: [
             IconButton(
               color: AppColors.of(context).danger,
-              disabledColor: AppColors.of(context).danger.withOpacity(0.7),
+              disabledColor: AppColors.of(context).danger
+                  .withValues(alpha: 0.7),
               icon: const Icon(Icons.cancel_rounded),
               tooltip: t.transaction.next_payments.skip,
               onPressed: !isNext
@@ -166,7 +172,8 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
                   : () => showPayModal(context, transaction),
               color: AppColors.of(context).success,
               tooltip: !isNext ? null : t.transaction.next_payments.accept,
-              disabledColor: AppColors.of(context).success.withOpacity(0.7),
+              disabledColor: AppColors.of(context).success
+                  .withValues(alpha: 0.7),
               icon: const Icon(Icons.price_check_rounded),
             ),
           ],
@@ -288,8 +295,32 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
     );
   }
 
+  late Future<bool> linked = LedgerLinks(AppDB.instance)
+      .hasLink(widget.transaction.id);
+
   @override
-  Widget build(BuildContext context) {
+  void didUpdateWidget(TransactionDetailsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.transaction.id != oldWidget.transaction.id) {
+      linked = LedgerLinks(AppDB.instance).hasLink(widget.transaction.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+    future: linked,
+    builder: (context, snap) {
+      if (snap.hasError) return Scaffold(body: Center(child: Text(t.sf.error)));
+      if (!snap.hasData) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      return snap.data!
+          ? PaymentPage(AppDB.instance, widget.transaction.id)
+          : _legacy(context);
+    },
+  );
+
+  Widget _legacy(BuildContext context) {
     final t = Translations.of(context);
 
     return StreamBuilder(
@@ -398,9 +429,9 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
                                   transaction.recurrentInfo.formText(context),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w300,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                   ),
                                 ),
                               ],
@@ -473,9 +504,8 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
                       _LinkedSecurityCard(securityId: transaction.securityID!),
                     Builder(
                       builder: (context) {
-                        final isWideScreen = BreakPoint.of(
-                          context,
-                        ).isLargerOrEqualTo(BreakpointID.sm);
+                        final isWideScreen = BreakPoint.of(context)
+                            .isLargerOrEqualTo(BreakpointID.sm);
 
                         final infoCard = CardWithHeader(
                           title: 'Info',
@@ -517,9 +547,9 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
                                 LabelValueInfoItem(
                                   value: buildInfoTileWithIconAndColor(
                                     icon: transaction.receivingAccount!.icon,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
                                     data: transaction.receivingAccount!.name,
                                   ),
                                   label: t.transfer.form.to,
@@ -729,11 +759,11 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
                                   Expanded(
                                     child: Column(
                                       children: [
-                                        if (tagsCard != null) tagsCard,
+                                        ?tagsCard,
                                         if (tagsCard != null &&
                                             notesCard != null)
                                           const SizedBox(height: 16),
-                                        if (notesCard != null) notesCard,
+                                        ?notesCard,
                                       ],
                                     ),
                                   ),
@@ -786,7 +816,8 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
         style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w500,
-          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.85),
+          color: Theme.of(context).colorScheme.onSurface
+              .withValues(alpha: 0.85),
         ),
       ),
     );
@@ -855,9 +886,8 @@ class TransactionTagChip extends StatelessWidget {
             Icon(Tag.icon, color: tag.colorData, size: 14),
             Text(
               tag.name,
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium!.copyWith(color: tag.colorData),
+              style: Theme.of(context).textTheme.labelMedium!
+                  .copyWith(color: tag.colorData),
             ),
           ],
         ),
@@ -877,9 +907,8 @@ class TransactionTagChip extends StatelessWidget {
       elevation: 0,
       label: Text(
         tag.name,
-        style: Theme.of(
-          context,
-        ).textTheme.labelMedium!.copyWith(color: tag.colorData),
+        style: Theme.of(context).textTheme.labelMedium!
+            .copyWith(color: tag.colorData),
       ),
       visualDensity: visualDensity,
       avatar: Icon(Tag.icon, color: tag.colorData),
@@ -945,9 +974,8 @@ class _LinkedDebtCard extends StatelessWidget {
                   width: double.infinity,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.of(
-                        context,
-                      ).danger.withOpacity(0.15),
+                      backgroundColor: AppColors.of(context).danger
+                          .withValues(alpha: 0.15),
                       foregroundColor: AppColors.of(context).danger,
                     ),
                     icon: const Icon(Icons.link_off_rounded, size: 18),
@@ -1025,9 +1053,8 @@ class _LinkedAssetCard extends StatelessWidget {
                     width: double.infinity,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.of(
-                          context,
-                        ).danger.withOpacity(0.15),
+                        backgroundColor: AppColors.of(context).danger
+                            .withValues(alpha: 0.15),
                         foregroundColor: AppColors.of(context).danger,
                       ),
                       icon: const Icon(Icons.link_off_rounded, size: 18),
@@ -1076,10 +1103,8 @@ class _LinkedSecurityCard extends StatelessWidget {
             ),
             subtitle: Text(
               security.type.displayName(context),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: securityColor,
-                fontWeight: FontWeight.w500,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: securityColor, fontWeight: FontWeight.w500),
             ),
             trailing: Icon(Icons.open_in_new_rounded, color: securityColor),
             onTap: () =>

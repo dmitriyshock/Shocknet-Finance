@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monekin/app/categories/selectors/category_picker.dart';
 import 'package:monekin/app/tags/tags_selector.modal.dart';
 import 'package:monekin/app/transactions/form/dialogs/transaction_status_selector.dart';
+import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/tags/tags_service.dart';
 import 'package:monekin/core/database/services/transaction/transaction_service.dart';
 import 'package:monekin/core/models/category/category.dart';
@@ -46,7 +47,6 @@ class BulkEditTransactionModal extends StatelessWidget {
                   ).then((date) {
                     if (date == null) return;
                     performUpdates(
-                      context,
                       futures: transactionsToEdit.map(
                         (e) => TransactionService.instance.updateTransaction(
                           e.copyWith(date: date),
@@ -69,7 +69,6 @@ class BulkEditTransactionModal extends StatelessWidget {
                 ).then((modalRes) {
                   if (modalRes == null) return;
                   performUpdates(
-                    context,
                     futures: transactionsToEdit.map(
                       (e) => TransactionService.instance.updateTransaction(
                         e.copyWith(categoryID: Value(modalRes.id)),
@@ -89,7 +88,6 @@ class BulkEditTransactionModal extends StatelessWidget {
                 ) {
                   if (modalRes == null) return;
                   performUpdates(
-                    context,
                     futures: transactionsToEdit.map(
                       (e) => TransactionService.instance.updateTransaction(
                         e.copyWith(status: Value(modalRes.result)),
@@ -146,7 +144,6 @@ class BulkEditTransactionModal extends StatelessWidget {
                   ];
 
                   performUpdates(
-                    context,
                     futures: transactionsToEdit.map((e) {
                       final finalTagIds = {
                         ...e.tags.map((t) => t.id),
@@ -189,13 +186,16 @@ class BulkEditTransactionModal extends StatelessWidget {
     );
   }
 
-  void performUpdates(
-    BuildContext context, {
-    required Iterable<Future> futures,
-  }) {
+  void performUpdates({required Iterable<Future> futures}) {
     RouteUtils.popRoute();
 
-    Future.wait(futures)
+    // The map of updates is lazy. Evaluate it inside the same transaction.
+    AppDB.instance
+        .transaction(() async {
+          for (final future in futures) {
+            await future;
+          }
+        })
         .then((_) {
           MonekinSnackbar.success(
             transactionsToEdit.length <= 1
@@ -209,7 +209,15 @@ class BulkEditTransactionModal extends StatelessWidget {
           onSuccess();
         })
         .catchError((err) {
-          MonekinSnackbar.error(SnackbarParams.fromError(err));
+          MonekinSnackbar.error(
+            SnackbarParams.fromError(
+              err is FormatException
+                  ? err.message == 'split'
+                        ? t.sf.split_locked
+                        : t.sf.fixed_amount
+                  : err,
+            ),
+          );
         });
   }
 }

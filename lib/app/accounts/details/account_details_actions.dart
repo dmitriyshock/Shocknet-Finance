@@ -26,6 +26,7 @@ abstract class AccountDetailsActions {
                 .first)
             .length;
 
+    if (!context.mounted) return;
     if (numberOfAccounts <= 1) {
       await confirmDialog(
         context,
@@ -33,7 +34,7 @@ abstract class AccountDetailsActions {
         contentParagraphs: [Text(t.transfer.need_two_accounts_warning_message)],
       );
     } else {
-      RouteUtils.showResponsiveForm(
+      await RouteUtils.showResponsiveForm(
         TransactionFormPage(
           fromAccount: fromAccount,
           toAccount: toAccount,
@@ -70,6 +71,7 @@ abstract class AccountDetailsActions {
               .getAccountMoney(account: account)
               .first;
 
+          if (!context.mounted) return;
           await showCloseAccountDialog(
             context,
             account: account,
@@ -129,7 +131,7 @@ abstract class AccountDetailsActions {
     );
   }
 
-  static deleteAccountWithAlertAndSnackBar(
+  static void deleteAccountWithAlertAndSnackBar(
     BuildContext context, {
     required String accountId,
     required bool navigateBack,
@@ -154,7 +156,13 @@ abstract class AccountDetailsActions {
             MonekinSnackbar.success(SnackbarParams(t.account.delete.success));
           })
           .catchError((err) {
-            MonekinSnackbar.error(SnackbarParams.fromError(err));
+            MonekinSnackbar.error(
+              SnackbarParams.fromError(
+                err is FormatException && err.message == 'split'
+                    ? t.sf.split_locked
+                    : err,
+              ),
+            );
           });
     });
   }

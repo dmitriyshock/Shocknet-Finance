@@ -192,9 +192,8 @@ class TransactionsPageState extends State<TransactionsPage> {
           child: TransactionListComponent(
             scrollController: listScrollController,
             isScrollable: true,
-            listPadding: const EdgeInsets.only(
-              bottom: 64,
-            ).withSafeBottom(context),
+            listPadding: const EdgeInsets.only(bottom: 64)
+                .withSafeBottom(context),
             tileBuilder: (tr) {
               final isWideLayout = !AppUtils.isMobileLayout(context);
               // The checkbox is a pointer-first affordance: only offer it
@@ -403,10 +402,8 @@ class TransactionsPageState extends State<TransactionsPage> {
     return DefaultTextStyle(
       style:
           style ??
-          Theme.of(context).textTheme.titleMedium!.copyWith(
-            fontWeight: FontWeight.bold,
-            color: color,
-          ),
+          Theme.of(context).textTheme.titleMedium!
+              .copyWith(fontWeight: FontWeight.bold, color: color),
       child: CurrencyDisplayer(amountToConvert: amount),
     );
   }
@@ -800,11 +797,8 @@ class TransactionsPageState extends State<TransactionsPage> {
         return;
       }
 
-      final futures = selectedTransactions.map(
-        (e) => TransactionService.instance.deleteTransaction(e.id),
-      );
-
-      Future.wait(futures)
+      TransactionService.instance
+          .deleteSelection(selectedTransactions.map((e) => e.id))
           .then((value) {
             MonekinSnackbar.success(
               SnackbarParams(
@@ -819,7 +813,13 @@ class TransactionsPageState extends State<TransactionsPage> {
             cleanSelectedTransactions();
           })
           .catchError((err) {
-            MonekinSnackbar.error(SnackbarParams.fromError(err));
+            MonekinSnackbar.error(
+              SnackbarParams.fromError(
+                err is FormatException && err.message == 'split'
+                    ? t.sf.split_locked
+                    : err,
+              ),
+            );
           });
     });
   }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/account/holding_service.dart';
 import 'package:monekin/core/database/services/exchange-rate/exchange_rate_service.dart';
+import 'package:monekin/core/database/services/shocknight/ledger_links.dart';
 import 'package:monekin/core/database/services/transaction/transaction_service.dart';
 import 'package:monekin/core/extensions/date.extensions.dart';
 import 'package:monekin/core/extensions/numbers.extensions.dart';
@@ -24,15 +25,13 @@ class AccountService {
     return db.into(db.accounts).insert(account);
   }
 
-  Future<bool> updateAccount(AccountInDB account) {
+  Future<bool> updateAccount(AccountInDB account) => db.transaction(() async {
+    await LedgerLinks(db).guardAccount(account);
     return db.update(db.accounts).replace(account);
-  }
+  });
 
-  Future<int> deleteAccount(String accountId) {
-    return (db.delete(
-      db.accounts,
-    )..where((tbl) => tbl.id.equals(accountId))).go();
-  }
+  Future<int> deleteAccount(String accountId) =>
+      LedgerLinks(db).removeAccount(accountId);
 
   Stream<List<Account>> getAccounts({
     Expression<bool> Function(Accounts acc, Currencies curr)? predicate,
