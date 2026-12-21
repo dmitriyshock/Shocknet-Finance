@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/shocknight/analytics_service.dart';
@@ -6,7 +6,7 @@ import 'package:monekin/core/database/services/user-setting/private_mode_service
 import 'package:monekin/core/models/imports/draft.dart';
 import 'package:monekin/i18n/generated/translations.g.dart';
 
-export 'package:flutter/material.dart' hide Flow;
+export 'package:material_ui/material_ui.dart' hide Flow;
 export 'package:monekin/core/database/app_db.dart';
 export 'package:monekin/core/database/services/shocknight/analytics_service.dart';
 export 'package:monekin/core/database/services/shocknight/queries.dart';

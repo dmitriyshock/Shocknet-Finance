@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as app;
 import 'package:monekin/app/shocknight/components.dart';
 import 'package:monekin/app/shocknight/finance_shell.dart';
 import 'package:monekin/app/shocknight/home_panel.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 import 'package:monekin/core/database/services/user-setting/app_lock_service.dart';
 import 'package:monekin/core/services/shocknight/documents.dart';
+import 'package:monekin/core/services/shocknight/receipt_parser.dart';
 import 'package:monekin/core/utils/unique_app_widgets_keys.dart';
 
 import 'database_fixture.dart';
@@ -13,6 +17,17 @@ import 'home_widget_test.dart' show addExample, capture, setupUi, testApp;
 
 class _Files extends DeviceDocuments {
   int opened = 0;
+  DocumentInput? next;
+  // Test in a fake clock without spawning the production parsing isolate.
+  @override
+  Future<List<FinanceDraft>> receipts(
+    DocumentInput file, {
+    DraftSource source = DraftSource.file,
+    DateTime? received,
+    String? accountId,
+    bool qrOnly = false,
+  }) async => const ReceiptParser().parse(file.decode(), source: source);
+
   AsyncCallback? received;
   @override
   void onShare(AsyncCallback? callback) {
@@ -22,7 +37,9 @@ class _Files extends DeviceDocuments {
   @override
   Future<DocumentInput?> incoming() async {
     opened++;
-    return null;
+    final input = next;
+    next = null;
+    return input;
   }
 }
 
@@ -78,6 +95,83 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       expect(docs.received, isNull);
+    },
+  );
+  testWidgets(
+    'a SEND intent opens the editor in the production Material host, persists once and reports a duplicate',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 840);
+      addTearDown(tester.view.reset);
+      final docs = _Files();
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: app.MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: app.GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('ru')],
+            home: Navigator(
+              key: navigatorKey,
+              onGenerateRoute: (_) => app.MaterialPageRoute(
+                builder: (_) => FinanceShell(db, documents: docs),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final receipt = DocumentInput.text(
+        jsonEncode({
+          'format': 'shocknet.import',
+          'version': 1,
+          'operations': [
+            {
+              'merchant': 'Лента',
+              'date': dayOf(DateTime.now()).toIso8601String(),
+              'totalMinor': 250000,
+              'receipt': true,
+              'accountId': 'sf-card',
+              'fn': '0000000000000001',
+              'fd': '100',
+              'fp': '100001',
+              'items': [
+                {
+                  'name': 'Креветки',
+                  'totalMinor': 200000,
+                  'priceMinor': 200000,
+                },
+                {
+                  'name': 'Мыло',
+                  'totalMinor': 50000,
+                  'priceMinor': 50000,
+                  'categoryId': '6_6',
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      for (var i = 0; i < 2; i++) {
+        docs.next = receipt;
+        await docs.received!();
+        await tester.pumpAndSettle();
+        expect(find.text(t.sf.receipt_detail), findsOneWidget);
+        await tester.tap(find.text(t.sf.save));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(app.SnackBar), findsOneWidget);
+        final report = tester.widget<HomePanel>(find.byType(HomePanel)).report;
+        expect(report.expense, 250000);
+        expect(
+          report.categoryTotals.map((c) => c.label),
+          contains('Бытовая химия'),
+        );
+        expect(report.entries, hasLength(1));
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
     },
   );
   for (final width in [320.0, 390.0, 600.0]) {
