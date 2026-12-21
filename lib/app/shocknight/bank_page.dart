@@ -1,5 +1,6 @@
 import 'dart:isolate';
 
+import 'package:monekin/core/database/services/shocknight/preferences.dart';
 import 'package:monekin/core/services/shocknight/bank_reader.dart';
 import 'package:monekin/core/services/shocknight/documents.dart';
 
@@ -77,22 +78,9 @@ class _BankPageState extends State<BankPage> {
 
   Future<void> load() async {
     try {
-      final balances = await AnalyticsService(widget.db)
-          .balances(DateTime.now().add(const Duration(seconds: 1)));
-      accounts = {
-        for (final a in balances)
-          if (!a.saving) a.id: a.name,
-      };
-      final ends = <String, Set<String>>{};
-      for (final c in await widget.db.select(widget.db.sfCards).get()) {
-        if (c.suffix != null && accounts.containsKey(c.accountId)) {
-          (ends[c.suffix!] ??= <String>{}).add(c.accountId);
-        }
-      }
-      cards = {
-        for (final e in ends.entries)
-          if (e.value.length == 1) e.key: e.value.single,
-      };
+      final prefs = FinancePreferences(widget.db);
+      accounts = await prefs.accounts();
+      cards = await prefs.cardLookup(accounts);
       if (!mounted) return;
       if (widget.initial != null) {
         await open(widget.initial);

@@ -17,6 +17,7 @@ import 'bank_page.dart';
 import 'components.dart';
 import 'export_page.dart';
 import 'gmail_page.dart';
+import 'preferences_page.dart';
 
 class FinanceSettingsPage extends StatelessWidget {
   const FinanceSettingsPage(this.db, {super.key});
@@ -52,6 +53,12 @@ class FinanceSettingsPage extends StatelessWidget {
               s.accounts,
               const AllAccountsPage(),
             ),
+            row(
+              Icons.credit_card_rounded,
+              s.card_list,
+              PreferencesPage(db, cards: true),
+            ),
+            row(Icons.rule_rounded, s.rules, PreferencesPage(db)),
             row(
               Icons.grid_view_rounded,
               s.categories,

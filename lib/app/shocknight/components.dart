@@ -197,37 +197,81 @@ Future<T?> choose<T>(
   String title,
   Map<T, String> values, {
   T? selected,
-}) => sheet<T>(
-  context,
-  (ctx) => ConstrainedBox(
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .74),
-    child: ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-          child: Text(title, style: ctx.heading),
-        ),
-        for (final e in values.entries)
-          ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            title: Text(e.value),
-            selected: selected == e.key,
-            selectedTileColor: ctx.tones.primaryContainer.withValues(
-              alpha: .42,
-            ),
-            trailing: selected == e.key
-                ? Icon(Icons.check_rounded, color: ctx.tones.primary)
-                : null,
-            onTap: () => Navigator.pop(ctx, e.key),
+}) {
+  var query = '';
+  return sheet<T>(
+    context,
+    (ctx) => StatefulBuilder(
+      builder: (ctx, update) {
+        final matches = values.entries
+            .where(
+              (e) =>
+                  query.isEmpty ||
+                  e.value.toLowerCase().replaceAll('ё', 'е').contains(query),
+            )
+            .toList();
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * .74,
           ),
-      ],
+          child: ListView(
+            shrinkWrap: true,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: Text(title, style: ctx.heading),
+              ),
+              if (values.length > 12)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(5, 0, 5, 8),
+                  child: TextField(
+                    key: const ValueKey('selection-query'),
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: ctx.pageColor,
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      hintText: t.sf.search,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onChanged: (v) => update(
+                      () => query = v.trim().toLowerCase().replaceAll('ё', 'е'),
+                    ),
+                  ),
+                ),
+              if (matches.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(t.sf.nothing_found),
+                ),
+              for (final e in matches)
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  title: Text(e.value),
+                  selected: selected == e.key,
+                  selectedTileColor: ctx.tones.primaryContainer.withValues(
+                    alpha: .42,
+                  ),
+                  trailing: selected == e.key
+                      ? Icon(Icons.check_rounded, color: ctx.tones.primary)
+                      : null,
+                  onTap: () => Navigator.pop(ctx, e.key),
+                ),
+            ],
+          ),
+        );
+      },
     ),
-  ),
-);
+  );
+}
 
 Future<ReportWindow?> choosePeriod(
   BuildContext context,
