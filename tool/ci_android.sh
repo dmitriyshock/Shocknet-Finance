@@ -23,7 +23,7 @@ flutter test --no-pub --concurrency=2 --reporter expanded
 # Flutter retries once internally after one second. On a shared runner Maven
 # Central can take longer to clear a 429. Do not retry compilation or test errors.
 build_apk() {
-  local log status=0 delay
+  local log status=0 delay mirror=""
   log=$(mktemp)
   for delay in 0 45 90; do
     if ((delay)); then
@@ -36,8 +36,17 @@ build_apk() {
     else
       status=$?
     fi
+    if [[ "${GITHUB_ACTIONS:-}" == true && -z "$mirror" ]] &&
+        grep -Eq 'repo.maven.apache.org/.+Received status code (429|50[0234])' "$log"; then
+      echo 'Retrying with the Google-hosted Maven Central mirror.'
+      dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+      mkdir -p "$dir"
+      mirror=$(mktemp --suffix=.gradle "$dir/temporary-central.XXXXXXXX")
+      cp tool/ci_maven.gradle "$mirror"
+    fi
     if ! grep -Eq 'Received status code (429|50[0234])|Read timed out|Connection timed out|Temporary failure in name resolution' "$log"; then break; fi
   done
+  if [[ -n "$mirror" ]]; then rm -f -- "$mirror"; fi
   rm -f -- "$log"
   return "$status"
 }

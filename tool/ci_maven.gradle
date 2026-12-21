@@ -1,0 +1,30 @@
+// Public Maven Central mirror operated by Google. Shared GitHub runner egress
+// often receives 429s from Central. Apply to CI only, including Flutter's
+// separately configured Gradle plugin build, without modifying the SDK.
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def central = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def useMirror = { repositories ->
+    repositories.withType(MavenArtifactRepository).all { repo ->
+        if (repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+            repo.setUrl(central)
+        }
+    }
+}
+
+gradle.beforeSettings { settings ->
+    // A build without an explicit plugin block normally uses only the plugin
+    // portal. Resolve Kotlin's transitive Central modules before that redirect.
+    settings.pluginManagement.repositories {
+        google()
+        maven { url = central }
+        gradlePluginPortal()
+    }
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.beforeProject { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+}
