@@ -20,13 +20,35 @@ dart format --output=none --set-exit-if-changed \
 flutter analyze --no-pub --no-fatal-infos
 flutter test --no-pub --concurrency=2 --reporter expanded
 
+# Flutter retries once internally after one second. On a shared runner Maven
+# Central can take longer to clear a 429. Do not retry compilation or test errors.
+build_apk() {
+  local log status=0 delay
+  log=$(mktemp)
+  for delay in 0 45 90; do
+    if ((delay)); then
+      echo "Waiting $delay seconds before retrying dependency downloads."
+      sleep "$delay"
+    fi
+    if flutter build apk "$@" 2>&1 | tee "$log"; then
+      status=0
+      break
+    else
+      status=$?
+    fi
+    if ! grep -Eq 'Received status code (429|50[0234])|Read timed out|Connection timed out|Temporary failure in name resolution' "$log"; then break; fi
+  done
+  rm -f -- "$log"
+  return "$status"
+}
+
 case "$mode" in
   check) exit 0 ;;
-  debug) flutter build apk --debug --target-platform android-arm64 ;;
+  debug) build_apk --debug --target-platform android-arm64 ;;
   release)
     # This job does not receive signing keys. The tag job signs its artifact.
     test ! -f android/keys/key.properties
-    SHOCKNET_UNSIGNED=1 flutter build apk --release
+    SHOCKNET_UNSIGNED=1 build_apk --release
     ;;
 esac
 test -s "build/app/outputs/flutter-apk/app-$mode.apk"
