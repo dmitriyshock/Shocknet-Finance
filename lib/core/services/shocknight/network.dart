@@ -102,8 +102,9 @@ Future<Map<String, dynamic>> requestJson(
       await requestBytes(client, request, limit: limit, timeout: timeout),
     ),
   );
-  if (value is! Map<String, dynamic>)
+  if (value is! Map<String, dynamic>) {
     throw const ServiceFailure('bad_response');
+  }
   return value;
 }
 

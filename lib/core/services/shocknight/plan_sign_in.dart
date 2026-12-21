@@ -188,8 +188,9 @@ class PlanSignIn {
 
   Future<void> select(String id) async {
     final session = await profile(id);
-    if (session == null || !session.signedIn)
+    if (session == null || !session.signedIn) {
       throw const ServiceFailure('sign_in');
+    }
     await _vault.put(_selected, id);
   }
 
@@ -273,13 +274,15 @@ class PlanSignIn {
           }
         },
         onError: (Object _) {
-          if (!callback.isCompleted)
+          if (!callback.isCompleted) {
             callback.completeError(const ServiceFailure('invalid_callback'));
+          }
         },
       );
       try {
-        if (!await openBrowser(attempt.authorize))
+        if (!await openBrowser(attempt.authorize)) {
           throw const ServiceFailure('browser');
+        }
         final url = await callback.future.timeout(timeout);
         return await exchange(attempt, url);
       } finally {
@@ -335,8 +338,9 @@ class PlanSignIn {
     String clientId,
     String nonce,
   ) async {
-    if (token is! String || token.length > 32768)
+    if (token is! String || token.length > 32768) {
       throw const ServiceFailure('invalid_identity');
+    }
     final jwks = await requestJson(
       _client,
       http.Request('GET', Uri.parse('$_issuer/.well-known/jwks.json')),
@@ -389,8 +393,9 @@ class PlanSignIn {
 
   Future<PlanSession> active({String? id}) async {
     final session = await profile(id);
-    if (session == null || !session.signedIn)
+    if (session == null || !session.signedIn) {
       throw const ServiceFailure('sign_in');
+    }
     if (!session.mayUsePlan) throw const ServiceFailure('plan_permission');
     if (session.expires!.isAfter(
       DateTime.now().add(const Duration(minutes: 2)),
@@ -446,8 +451,9 @@ class PlanSignIn {
     final session = await profile(clientId);
     if (session == null) return true;
     await _save(session.withoutTokens());
-    if (await _vault.read(_selected) == clientId)
+    if (await _vault.read(_selected) == clientId) {
       await _vault.put(_selected, null);
+    }
     if (session.refresh == null) return true;
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
@@ -467,8 +473,9 @@ class PlanSignIn {
       } catch (_) {
         // The user can revoke access in ChatGPT settings when offline.
       }
-      if (attempt == 0)
+      if (attempt == 0) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
     return false;
   }

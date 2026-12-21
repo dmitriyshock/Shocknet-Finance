@@ -72,8 +72,9 @@ class MailFilter {
   }
 
   bool accepts(MailEnvelope m, {bool searchHit = false}) {
-    if (m.labels.any(const {'SENT', 'DRAFT', 'SPAM', 'TRASH'}.contains))
+    if (m.labels.any(const {'SENT', 'DRAFT', 'SPAM', 'TRASH'}.contains)) {
       return false;
+    }
     if (since != null && m.received.isBefore(since!)) return false;
     if (until != null && !m.received.isBefore(until!)) return false;
     final sender = m.sender;
@@ -100,8 +101,9 @@ class MailEnvelope {
         if (h is Map && h['name'] is String && h['value'] is String) {
           final name = (h['name'] as String).toLowerCase();
           final value = h['value'] as String;
-          if (value.length <= 8192)
+          if (value.length <= 8192) {
             _headers.putIfAbsent(name, () => cleanText(value));
+          }
         }
       }
     }
@@ -122,8 +124,9 @@ class MailEnvelope {
 
   DateTime get received {
     final millis = int.tryParse(data['internalDate'].toString());
-    if (millis == null || millis < 0 || millis > 4200000000000)
+    if (millis == null || millis < 0 || millis > 4200000000000) {
       throw const FormatException('received');
+    }
     return DateTime.fromMillisecondsSinceEpoch(millis);
   }
 
@@ -149,8 +152,9 @@ class GmailApi {
   final DeviceDocuments reader;
   static const _headers = ['From', 'Subject', 'Authentication-Results'];
   static String _id(String id) {
-    if (!RegExp(r'^[A-Za-z0-9_-]{1,512}$').hasMatch(id))
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,512}$').hasMatch(id)) {
       throw const FormatException('id');
+    }
     return id;
   }
 
@@ -171,14 +175,16 @@ class GmailApi {
     final data = await _get('profile', {'fields': 'emailAddress,historyId'});
     final email = data['emailAddress'];
     if (email is! String ||
-        googleKey(GoogleService.gmail, email) != session.key)
+        googleKey(GoogleService.gmail, email) != session.key) {
       throw const ServiceFailure('wrong_account');
+    }
     return historyId(data['historyId']);
   }
 
   static String historyId(Object? value) {
-    if (value is! String || !RegExp(r'^\d{1,32}$').hasMatch(value))
+    if (value is! String || !RegExp(r'^\d{1,32}$').hasMatch(value)) {
       throw const ServiceFailure('bad_response');
+    }
     return value;
   }
 
@@ -216,8 +222,9 @@ class GmailApi {
   }
 
   static Uint8List _decode(Object? data) {
-    if (data is! String || data.isEmpty || data.length > 16 * 1024 * 1024)
+    if (data is! String || data.isEmpty || data.length > 16 * 1024 * 1024) {
       throw const FormatException('part');
+    }
     return base64Url.decode(base64Url.normalize(data));
   }
 
@@ -230,8 +237,9 @@ class GmailApi {
     final parts = <(String, MailJson)>[];
     int nodes = 0;
     void collect(Object? object, int depth) {
-      if (depth > 10 || ++nodes > 100 || object is! MailJson)
+      if (depth > 10 || ++nodes > 100 || object is! MailJson) {
         throw const FormatException('mime');
+      }
       final type = (object['mimeType']?.toString() ?? '')
           .toLowerCase()
           .split(';')
@@ -282,8 +290,9 @@ class GmailApi {
     for (final (mime, body) in parts) {
       if (mime.startsWith('image/') &&
           ((body['size'] as int? ?? 0) < 10000 ||
-              candidates.any((d) => d.items.isNotEmpty)))
+              candidates.any((d) => d.items.isNotEmpty))) {
         continue;
+      }
       if (++attempts > 9) {
         conflict = true;
         break;
@@ -318,8 +327,9 @@ class GmailApi {
         rethrow;
       } on Exception {
         // A MIME alternative may have no receipt at all.
-        if (mime == 'application/pdf' || mime == 'application/json')
+        if (mime == 'application/pdf' || mime == 'application/json') {
           conflict = true;
+        }
       }
     }
     if (candidates.isEmpty) throw const FormatException('unrecognized');
@@ -342,8 +352,9 @@ class GmailApi {
           (other.date.difference(best.date).abs().inDays > 1) ||
           (best.items.isNotEmpty &&
               other.items.isNotEmpty &&
-              other.itemTotal != best.itemTotal))
+              other.itemTotal != best.itemTotal)) {
         conflict = true;
+      }
     }
     // A plausible amount in a newsletter is insufficient to debit an account.
     final fiscal = best.fiscal && best.fn!.length >= 10 && best.fd!.isNotEmpty;

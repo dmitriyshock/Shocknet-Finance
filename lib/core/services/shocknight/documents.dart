@@ -51,8 +51,9 @@ class DocumentInput {
             bytes[0] == 255 &&
             (bytes[1] & 0xe0) == 0xe0 &&
             (bytes[1] & 6) == 2 &&
-            (bytes[1] & 24) != 8))
+            (bytes[1] & 24) != 8)) {
       return 'mp3';
+    }
     if (_signature([0x1a, 0x45, 0xdf, 0xa3])) return 'webm';
     return null;
   }
@@ -62,8 +63,9 @@ class DocumentInput {
       ['heic', 'heix', 'hevc', 'avif', 'mif1'].any((tag) => _ascii(tag, 8));
 
   DocumentKind get kind {
-    if (bytes.isEmpty || bytes.length > 16 * 1024 * 1024)
+    if (bytes.isEmpty || bytes.length > 16 * 1024 * 1024) {
       return DocumentKind.unknown;
+    }
     if (_ascii('%PDF-')) return DocumentKind.pdf;
     if (_signature([80, 75, 3, 4])) return DocumentKind.spreadsheet;
     if (_signature([255, 216, 255]) ||
@@ -76,16 +78,19 @@ class DocumentInput {
       return DocumentKind.image;
     }
     if (audioExtension != null) return DocumentKind.audio;
-    if (_signature([255, 254]) || _signature([254, 255]))
+    if (_signature([255, 254]) || _signature([254, 255])) {
       return DocumentKind.text;
-    if (bytes.take(1024).any((b) => b < 9 || (b > 13 && b < 32)))
+    }
+    if (bytes.take(1024).any((b) => b < 9 || (b > 13 && b < 32))) {
       return DocumentKind.unknown;
+    }
     return DocumentKind.text;
   }
 
   String decode() {
-    if (kind != DocumentKind.text || bytes.length > 6000000)
+    if (kind != DocumentKind.text || bytes.length > 6000000) {
       throw const FormatException('document');
+    }
     String text;
     if (_signature([255, 254]) || _signature([254, 255])) {
       if (bytes.length.isOdd) throw const FormatException('text');
@@ -170,10 +175,12 @@ class DeviceDocuments {
     bool qrOnly = false,
   }) async {
     final kind = input.kind;
-    if (kind == DocumentKind.text)
+    if (kind == DocumentKind.text) {
       return (text: input.decode(), qr: null, ocr: false);
-    if (kind != DocumentKind.pdf && kind != DocumentKind.image)
+    }
+    if (kind != DocumentKind.pdf && kind != DocumentKind.image) {
       throw const FormatException('document');
+    }
     final response = await _paper.invokeMapMethod<String, dynamic>(kind.name, {
       'bytes': input.bytes,
       'qrOnly': qrOnly,
@@ -181,8 +188,9 @@ class DeviceDocuments {
     if (response == null) throw const FormatException('document');
     final text = cleanText(response['text'] as String);
     final code = response['qr'] as String?;
-    if ((qrOnly || text.isEmpty) && code == null)
+    if ((qrOnly || text.isEmpty) && code == null) {
       throw const FormatException('qr');
+    }
     return (text: text, qr: code, ocr: response['ocr'] == true);
   }
 

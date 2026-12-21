@@ -59,8 +59,9 @@ class AndroidGoogleAccess implements GoogleAccess {
     String? email,
     bool interactive = false,
   }) async {
-    if (!interactive && email == null)
+    if (!interactive && email == null) {
       throw const ServiceFailure('reauthorize');
+    }
     final response = await _call<Map>('grant', service, {
       'email': email,
       'interactive': interactive,
@@ -121,8 +122,9 @@ final class GoogleSession {
         if (attempt > 0) throw const ServiceFailure('reauthorize', status: 401);
         await access.clear(service, _token);
         final grant = await access.grant(service, email: email);
-        if (googleKey(service, grant.email) != key)
+        if (googleKey(service, grant.email) != key) {
           throw const ServiceFailure('reauthorize');
+        }
         _token = grant.token;
       }
     }
