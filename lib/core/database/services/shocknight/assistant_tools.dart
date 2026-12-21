@@ -124,8 +124,8 @@ class AssistantTools {
         if (rub == null) throw const FormatException('currency');
         final data = await db.rows(
           '''
-          SELECT name,limitAmountMinor,intervalPeriod FROM budgets
-          WHERE limitAmountScale=100 AND (startDate IS NULL OR (startDate<? AND endDate>=?))
+          SELECT name,${RubColumn.budget.kopecks} AS limitAmountMinor,intervalPeriod FROM budgets
+          WHERE (startDate IS NULL OR startDate<?) AND (endDate IS NULL OR endDate>=?)
           ORDER BY name
         ''',
           [w.end, w.start],
@@ -195,10 +195,10 @@ class AssistantTools {
         case 'get_recurring_expenses':
           final templates = await db.rows(
             '''
-            SELECT COALESCE(t.title,c.name,a.name) AS label,t.valueMinor,t.intervalPeriod,t.intervalEach
+            SELECT COALESCE(t.title,c.name,a.name) AS label,${RubColumn.posted.kopecks} AS valueMinor,t.intervalPeriod,t.intervalEach
             FROM transactions t JOIN accounts a ON t.accountID=a.id
             LEFT JOIN categories c ON c.id=t.categoryID
-            WHERE t.type='E' AND t.intervalPeriod IS NOT NULL AND t.valueScale=100 AND a.currencyId='RUB'
+            WHERE t.type='E' AND t.intervalPeriod IS NOT NULL AND a.currencyId='RUB'
               AND t.isHidden=0 AND (t.status IS NULL OR t.status!='V')
               AND (t.endDate IS NULL OR t.endDate>=?) AND (t.remainingTransactions IS NULL OR t.remainingTransactions>0)
               AND t.date<? ORDER BY t.date

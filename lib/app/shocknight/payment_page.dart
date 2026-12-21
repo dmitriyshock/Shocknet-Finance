@@ -1,10 +1,26 @@
+import 'package:monekin/app/transactions/details/transaction_details.page.dart';
+import 'package:monekin/core/database/services/shocknight/ledger_links.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
+import 'package:monekin/core/database/services/transaction/transaction_service.dart';
 import 'package:monekin/core/database/services/user-setting/private_mode_service.dart';
 
 import 'components.dart';
 import 'entry_editor.dart';
 
 Future<void> showPayment(AppDB db, String tx) async {
+  if (!await LedgerLinks(db).hasLink(tx)) {
+    // Preserve the original precision, debt, tags, recurrence and FX fields
+    // of records created by the upstream application.
+    final legacy = await TransactionService.instance
+        .getTransactionById(tx)
+        .first;
+    if (legacy != null) {
+      await RouteUtils.pushRoute(
+        TransactionDetailsPage(transaction: legacy, heroTag: null),
+      );
+    }
+    return;
+  }
   await RouteUtils.pushRoute(PaymentPage(db, tx));
 }
 

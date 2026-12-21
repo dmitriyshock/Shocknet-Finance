@@ -55,6 +55,57 @@ void main() {
     await db.close();
   });
 
+  test('legacy fractional rubles, integer rubles and both sides of transfers use kopecks without modifying history', () async {
+    await db.customStatement(
+      "UPDATE accounts SET iniValueMinor=1000500000, iniValueScale=100000000 WHERE id='sf-card'",
+    );
+    await db.writeSql(db.transactions, '''
+      INSERT INTO transactions(id,date,accountID,valueMinor,valueScale,title,type,categoryID,receivingAccountID,valueInDestinyMinor,valueInDestinyScale)
+      VALUES ('fraction',?,'sf-card',124500000,100000000,'Вознаграждение','I','10',NULL,NULL,100),
+        ('unknown',?,'sf-card',-312345678,100000000,'Кофе','E','2_1',NULL,NULL,100),
+        ('negative-half',?,'sf-card',-125,1000,'Доставка','E','2_1',NULL,NULL,100),
+        ('ruble',?,'sf-card',2,1,'Доход','I','10',NULL,NULL,100),
+        ('transfer',?,'sf-card',300000000,100000000,'Перевод','T',NULL,'sf-cash',30,10)
+    ''', List.filled(5, date));
+    final r = await stats.report(period, now: asOf);
+    expect(r.entries, hasLength(5));
+    expect(r.accounts.firstWhere((a) => a.id == 'sf-card').opening, 1001);
+    expect(r.accounts.firstWhere((a) => a.id == 'sf-cash').minor, 300);
+    expect(r.income, 325);
+    expect(r.expense, 325);
+    expect(r.balance, 1001);
+    expect(
+      (await db.firstRow(
+        "SELECT valueMinor FROM transactions WHERE id='unknown'",
+      ))!.data['valueMinor'],
+      -312345678,
+    );
+  });
+  test('every supported monetary scale agrees with integer half-away-from-zero conversion', () async {
+    for (final scale in MinorUnits.scales) {
+      for (final n in [
+        -1000005,
+        -500000,
+        -99,
+        -5,
+        -1,
+        0,
+        1,
+        5,
+        45,
+        199,
+        500000,
+        1000005,
+      ]) {
+        final value = await db.firstRow(
+          'SELECT ${RubColumn.posted.kopecks} AS k FROM (SELECT ? AS valueMinor, ? AS valueScale) t',
+          [n, scale],
+        );
+        expect(value!.data['k'], MinorUnits.ratio(n, 100, scale));
+      }
+    }
+  });
+
   test(
     'ruble ledger: transfers affect the two accounts once, not spending',
     () async {

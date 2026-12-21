@@ -18,6 +18,29 @@ List<Variable> sqlValues(List<Object?> values) => [
     },
 ];
 
+/// Migration 15 keeps up to eight places for legacy rows that were not
+/// representable at the configured currency scale. Normalize each RUB posting
+/// to kopecks using integer arithmetic, with ties rounded away from zero.
+/// Column names are closed over this enum, never derived from external data.
+enum RubColumn {
+  opening('a.iniValue'),
+  posted('t.value'),
+  arrival('t.valueInDestiny'),
+  budget('limitAmount');
+
+  const RubColumn(this.field);
+  final String field;
+  String get kopecks {
+    final value = '${field}Minor';
+    final scale = '${field}Scale';
+    return '''(CASE
+      WHEN $scale=100 THEN $value
+      WHEN $scale<100 THEN $value*(100/$scale)
+      ELSE ($value + CASE WHEN $value<0 THEN -($scale/200) ELSE $scale/200 END)/($scale/100)
+      END)''';
+  }
+}
+
 /// SQL is always supplied by app code. External data only enters via bindings.
 extension FinanceQueries on AppDB {
   Future<List<QueryRow>> rows(String sql, [List<Object?> args = const []]) =>

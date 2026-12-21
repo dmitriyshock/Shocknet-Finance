@@ -369,13 +369,19 @@ class AnalyticsService {
     final result = await db.rows(
       '''
       WITH movement AS (
-        SELECT accountID AS a, CASE WHEN type='T' THEN -valueMinor ELSE valueMinor END AS v
-        FROM transactions WHERE date<? AND intervalPeriod IS NULL AND (status IS NULL OR status NOT IN ('P','V'))
+        SELECT t.accountID AS a,
+          (CASE WHEN t.type='T' THEN -1 ELSE 1 END) * ${RubColumn.posted.kopecks} AS v
+        FROM transactions t JOIN accounts src ON t.accountID=src.id
+        WHERE t.date<? AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('P','V'))
+          AND src.currencyId='RUB'
         UNION ALL
-        SELECT receivingAccountID AS a,COALESCE(valueInDestinyMinor,valueMinor) AS v
-        FROM transactions WHERE date<? AND type='T' AND intervalPeriod IS NULL AND (status IS NULL OR status NOT IN ('P','V'))
+        SELECT t.receivingAccountID AS a, COALESCE(${RubColumn.arrival.kopecks},${RubColumn.posted.kopecks}) AS v
+        FROM transactions t JOIN accounts src ON t.accountID=src.id
+        WHERE t.date<? AND t.type='T' AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('P','V'))
+          AND (src.currencyId='RUB' OR t.valueInDestinyMinor IS NOT NULL)
       )
-      SELECT a.id,a.name,a.isSaving,a.iniValueMinor,a.iniValueMinor + COALESCE(SUM(m.v),0) AS balance
+      SELECT a.id,a.name,a.isSaving,${RubColumn.opening.kopecks} AS opening,
+        ${RubColumn.opening.kopecks} + COALESCE(SUM(m.v),0) AS balance
       FROM accounts a LEFT JOIN movement m ON a.id=m.a
       WHERE a.currencyId='RUB' AND a.type='money' AND a.date<? AND (a.closingDate IS NULL OR a.closingDate>=?)
       GROUP BY a.id ORDER BY a.displayOrder,a.name
@@ -388,7 +394,7 @@ class AnalyticsService {
           id: r.read<String>('id'),
           name: r.read<String>('name'),
           minor: r.read<int>('balance'),
-          opening: r.read<int>('iniValueMinor'),
+          opening: r.read<int>('opening'),
           saving: r.data['isSaving'] == 1,
         ),
     ];
@@ -410,14 +416,14 @@ class AnalyticsService {
     final raw = await db.rows(
       '''
       SELECT t.id,t.date,t.accountID,t.receivingAccountID,a.name AS account,t.title,t.notes,
-        t.type,t.categoryID,t.valueMinor,l.source,l.merchant,l.one_off,l.subscription,l.kind,l.receipt_id,
+        t.type,t.categoryID,${RubColumn.posted.kopecks} AS valueMinor,l.source,l.merchant,l.one_off,l.subscription,l.kind,l.receipt_id,
         l.refund_of,r.merchant AS shop,ol.receipt_id AS original_receipt,ol.one_off AS original_unusual
       FROM transactions t JOIN accounts a ON t.accountID=a.id
       LEFT JOIN sf_ledger l ON l.tx=t.id
       LEFT JOIN sf_receipts r ON r.id=l.receipt_id
       LEFT JOIN sf_ledger ol ON ol.tx=l.refund_of
       WHERE t.date>=? AND t.date<? AND a.currencyId='RUB' AND t.type IN ('E','I','T')
-        AND t.valueScale=100 AND t.isHidden=0 AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('P','V'))
+        AND t.isHidden=0 AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('P','V'))
       ORDER BY t.date DESC,t.rowid DESC
     ''',
       [window.start, window.end],
