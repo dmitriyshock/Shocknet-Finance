@@ -192,14 +192,14 @@ class GmailApi {
     'q': filter.query,
     'maxResults': '40',
     'fields': 'messages(id),nextPageToken',
-    if (page != null) 'pageToken': page,
+    'pageToken': ?page,
   });
   Future<MailJson> history(String cursor, String? page) => _get('history', {
     'startHistoryId': historyId(cursor),
     'historyTypes': 'messageAdded',
     'maxResults': '40',
     'fields': 'history(messagesAdded(message(id))),historyId,nextPageToken',
-    if (page != null) 'pageToken': page,
+    'pageToken': ?page,
   });
   Future<MailEnvelope> envelope(String id) async => MailEnvelope(
     await _get('messages/${_id(id)}', {

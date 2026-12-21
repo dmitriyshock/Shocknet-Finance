@@ -117,12 +117,13 @@ class _BankPageState extends State<BankPage> {
         if (mounted) tables = parsed;
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         error =
             e is FormatException &&
                 ['formula', 'relationship', 'zip_path'].contains(e.message)
             ? t.sf.bank_active
             : t.sf.bank_unknown;
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -362,12 +363,13 @@ class _MappingState extends State<StatementMapping> {
                                 },
                                 selected: table,
                               );
-                              if (sheet != null && mounted)
+                              if (sheet != null && mounted) {
                                 setState(() {
                                   table = sheet;
                                   columns = Map.of(sheet.defaults);
                                   header = true;
                                 });
+                              }
                             },
                       detail:
                           '${table.sheet.title} · ${t.sf.bank_rows} ${table.sheet.rows.length - (header ? table.headerIndex + 1 : 0)}',
@@ -382,8 +384,9 @@ class _MappingState extends State<StatementMapping> {
                           widget.accounts,
                           selected: account,
                         );
-                        if (key != null && mounted)
+                        if (key != null && mounted) {
                           setState(() => account = key);
+                        }
                       },
                       detail: t.sf.bank_account,
                     ),

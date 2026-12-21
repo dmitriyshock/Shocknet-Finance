@@ -394,7 +394,7 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
               filter,
               revision: widget.revision,
               (ctx, report) {
-                if (index == 0)
+                if (index == 0) {
                   return ListView(
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
@@ -405,10 +405,11 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
                         ),
                     ],
                   );
+                }
                 final count = index == 1
                     ? report.storeTotals.length
                     : report.products.length;
-                if (count == 0)
+                if (count == 0) {
                   return EmptyNotice(
                     index == 1
                         ? Icons.store_outlined
@@ -416,6 +417,7 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
                     t.sf.no_data,
                     index == 1 ? t.sf.no_expenses : t.sf.no_purchases,
                   );
+                }
                 return ListView.separated(
                   padding: const EdgeInsets.only(bottom: 24),
                   itemCount: count,

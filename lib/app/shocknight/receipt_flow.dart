@@ -74,13 +74,12 @@ Future<void> receiptMenu(
       gmail();
       return;
     }
+    Future<DocumentInput?> pasteText() =>
+        sheet<DocumentInput>(context, (_) => const PasteReceipt());
     final input = switch (action) {
       ReceiptAction.photo || ReceiptAction.scan => await files.photo(),
       ReceiptAction.file => await files.open(),
-      ReceiptAction.text => await sheet<DocumentInput>(
-        context,
-        (_) => const PasteReceipt(),
-      ),
+      ReceiptAction.text => await pasteText(),
       _ => null,
     };
     if (input == null || !context.mounted) return;
@@ -96,8 +95,9 @@ Future<void> receiptMenu(
       },
     );
   } on PlatformException catch (e) {
-    if (context.mounted)
+    if (context.mounted) {
       inform(context, e.code == 'limit' ? t.sf.too_large : t.sf.error);
+    }
   } catch (e) {
     if (context.mounted) inform(context, reasonFor(e));
   }
@@ -133,8 +133,9 @@ Future<void> importReceipt(
       t.sf.unrecognized_tip,
       action: t.sf.manual_entry,
     );
-    if (manual && context.mounted)
+    if (manual && context.mounted) {
       await enterPayment(context, db, receipt: true);
+    }
   }
 }
 

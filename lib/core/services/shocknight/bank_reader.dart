@@ -184,8 +184,9 @@ ColumnMap suggestColumns(List<String> labels) {
       }
     }
   }
-  if (result.containsKey(BankColumn.amountMinor))
+  if (result.containsKey(BankColumn.amountMinor)) {
     result.remove(BankColumn.amount);
+  }
   return result;
 }
 
@@ -201,8 +202,9 @@ int statementAmount(String value, {bool minor = false}) {
   var s = cleanText(value)
       .replaceAll(RegExp(r'[\s\u2007]'), '')
       .replaceAll(RegExp(r'[–—−]'), '-');
-  if (s.startsWith('(') && s.endsWith(')'))
+  if (s.startsWith('(') && s.endsWith(')')) {
     s = '-${s.substring(1, s.length - 1)}';
+  }
   if (s.endsWith('-')) s = '-${s.substring(0, s.length - 1)}';
   s = s.replaceFirst(RegExp(r'^(руб\.?|RUB|RUR|₽)', caseSensitive: false), '');
   if (s.contains(',') && s.contains('.')) {
@@ -229,11 +231,13 @@ class StatementTable {
     this.ordinal, {
     this.unreadable = 0,
   }) {
-    if (sheet.rows.isEmpty || sheet.rows.length > 10050)
+    if (sheet.rows.isEmpty || sheet.rows.length > 10050) {
       throw const FormatException('rows');
+    }
     for (final r in sheet.rows) {
-      if (r.length > 100 || r.any((s) => s.length > 4096))
+      if (r.length > 100 || r.any((s) => s.length > 4096)) {
         throw const FormatException('columns');
+      }
     }
   }
   final BankFormat format;
@@ -329,8 +333,9 @@ class StatementTable {
               'rur',
               '643',
               'российский рубль',
-            }.contains(currency))
+            }.contains(currency)) {
           throw SkipReason.foreign;
+        }
         final name = col(BankColumn.description)
             .replaceAll(RegExp(r'\s+'), ' ');
         if (name.isEmpty || name.length > 300) throw SkipReason.description;
@@ -417,8 +422,9 @@ class StatementTable {
           'credit',
           'in',
         }.contains(type);
-        if (credit && amount < 0 || refund && amount < 0)
+        if (credit && amount < 0 || refund && amount < 0) {
           throw SkipReason.conflict;
+        }
         final kind = transfer
             ? FlowKind.transfer
             : refund
@@ -482,16 +488,19 @@ class BankReader {
           StatementTable(BankFormat.xlsx, s, hash, i),
       ];
     }
-    if (input.kind == DocumentKind.pdf && pdfText != null)
+    if (input.kind == DocumentKind.pdf && pdfText != null) {
       return [_pdf(cleanText(pdfText), hash)];
+    }
     if (input.kind != DocumentKind.text) throw const FormatException('bank');
     String text = input.decode().trim();
-    if (text.startsWith('{') || text.startsWith('['))
+    if (text.startsWith('{') || text.startsWith('[')) {
       return [_json(text, hash)];
+    }
     final first = text.split('\n').take(50).join('\n');
     if (first.length > 500000 ||
-        RegExp('[;,\\t]').allMatches(text).length > 300000)
+        RegExp('[;,\\t]').allMatches(text).length > 300000) {
       throw const FormatException('table');
+    }
     final sep = RegExp(
       r'^sep=([;,\t|])\r?\n',
       caseSensitive: false,
@@ -514,8 +523,9 @@ class BankReader {
     final delimiter = scores.keys.reduce(
       (a, b) => scores[a]! >= scores[b]! ? a : b,
     );
-    if (scores[delimiter] == 0 || delimiter.allMatches(text).length > 240000)
+    if (scores[delimiter] == 0 || delimiter.allMatches(text).length > 240000) {
       throw const FormatException('csv');
+    }
     final rows = Csv(fieldDelimiter: delimiter, autoDetect: false).decode(text);
     return [
       StatementTable(
@@ -541,17 +551,20 @@ class BankReader {
     if (rows is! List ||
         rows.isEmpty ||
         rows.length > 10000 ||
-        root is Map && root['format'] != null)
+        root is Map && root['format'] != null) {
       throw const FormatException('bank_json');
+    }
     final fields = <String>{};
     for (final row in rows) {
       if (row is! Map<String, dynamic> ||
           row.length > 100 ||
-          row.values.any((v) => v is List || v is Map))
+          row.values.any((v) => v is List || v is Map)) {
         throw const FormatException('row');
+      }
       fields.addAll(row.keys);
-      if (fields.length > 100 || fields.length * rows.length > 220000)
+      if (fields.length > 100 || fields.length * rows.length > 220000) {
         throw const FormatException('columns');
+      }
     }
     final table = <List<String>>[
       fields.toList(),

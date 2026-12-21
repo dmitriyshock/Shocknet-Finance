@@ -66,8 +66,9 @@ class ChatHistory {
   Future<({String thread, String id})> ask(String? thread, String value) =>
       db.transaction(() async {
         final q = cleanText(value);
-        if (q.isEmpty || q.length > 4000)
+        if (q.isEmpty || q.length > 4000) {
           throw const FormatException('question');
+        }
         final key = thread ?? newId();
         if (thread == null) {
           await db.writeSql(
@@ -93,8 +94,9 @@ class ChatHistory {
     String text, [
     String? data,
   ]) async {
-    if (text.isEmpty || text.length > 64000)
+    if (text.isEmpty || text.length > 64000) {
       throw const FormatException('reply');
+    }
     final now = utcNow(), id = newId();
     if (await db.writeSql(
           db.sfThreads,
@@ -202,8 +204,9 @@ class ChatService {
     required void Function(String) delta,
     required String reviewedInstructions,
   }) async {
-    if (!report.interpretable || reviewedInstructions.length > 1200)
+    if (!report.interpretable || reviewedInstructions.length > 1200) {
       throw const FormatException('private');
+    }
     final result = await request.run(
       selected: selected,
       instructions:
@@ -218,8 +221,9 @@ class ChatService {
     request.check();
     if (result.calls.isNotEmpty ||
         result.text.trim().isEmpty ||
-        result.text.length > 48000)
+        result.text.length > 48000) {
       throw const ServiceFailure('incomplete');
+    }
     return cleanText(result.text);
   }
 }

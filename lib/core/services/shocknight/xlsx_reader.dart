@@ -13,8 +13,9 @@ class _Inflated implements Sink<List<int>> {
   final bytes = BytesBuilder(copy: true);
   @override
   void add(List<int> part) {
-    if (bytes.length + part.length > limit)
+    if (bytes.length + part.length > limit) {
       throw const FormatException('zip_size');
+    }
     bytes.add(part);
   }
 
@@ -26,8 +27,9 @@ typedef _Part = ({int at, int method, int compressed, int size, int crc});
 
 class _Book {
   _Book(this.bytes) : data = ByteData.sublistView(bytes) {
-    if (bytes.length < 22 || bytes.length > 16 * 1024 * 1024)
+    if (bytes.length < 22 || bytes.length > 16 * 1024 * 1024) {
       throw const FormatException('zip');
+    }
     int end = bytes.length - 22;
     while (end >= 0 && bytes.length - end <= 65557 && u32(end) != 0x06054b50) {
       end--;
@@ -37,15 +39,18 @@ class _Book {
         u16(end + 20) + end + 22 != bytes.length ||
         u16(end + 4) != 0 ||
         u16(end + 6) != 0 ||
-        u16(end + 8) != u16(end + 10))
+        u16(end + 8) != u16(end + 10)) {
       throw const FormatException('directory');
+    }
     final count = u16(end + 10), offset = u32(end + 16);
-    if (count == 0 || count > 400 || offset + u32(end + 12) != end)
+    if (count == 0 || count > 400 || offset + u32(end + 12) != end) {
       throw const FormatException('size');
+    }
     int cursor = offset, total = 0;
     for (int i = 0; i < count; i++) {
-      if (cursor + 46 > end || u32(cursor) != 0x02014b50)
+      if (cursor + 46 > end || u32(cursor) != 0x02014b50) {
         throw const FormatException('entry');
+      }
       final flags = u16(cursor + 8),
           method = u16(cursor + 10),
           crc = u32(cursor + 16);
@@ -84,8 +89,9 @@ class _Book {
         throw const FormatException('zip_path');
       }
       final start = at + 30 + nameLen + u16(at + 28);
-      if (start + compressed > offset)
+      if (start + compressed > offset) {
         throw const FormatException('zip_offset');
+      }
       parts[name] = (
         at: start,
         method: method,
@@ -95,8 +101,9 @@ class _Book {
       );
       cursor += 46 + nameLen + u16(cursor + 30) + u16(cursor + 32);
     }
-    if (cursor != end || !parts.containsKey('[Content_Types].xml'))
+    if (cursor != end || !parts.containsKey('[Content_Types].xml')) {
       throw const FormatException('xlsx');
+    }
   }
   final Uint8List bytes;
   final ByteData data;
@@ -122,8 +129,9 @@ class _Book {
       inflate.close();
       result = sink.bytes.takeBytes();
     }
-    if (result.length != p.size || getCrc32(result) != p.crc)
+    if (result.length != p.size || getCrc32(result) != p.crc) {
       throw const FormatException('crc');
+    }
     final text = utf8.decode(result);
     if (RegExp(
           r'<!DOCTYPE|<!ENTITY|TargetMode\s*=\s*["'
@@ -131,8 +139,9 @@ class _Book {
           r']External',
           caseSensitive: false,
         ).hasMatch(text) ||
-        '<'.allMatches(text).length > 600000)
+        '<'.allMatches(text).length > 600000) {
       throw const FormatException('xml');
+    }
     return XmlDocument.parse(text);
   }
 }
@@ -178,12 +187,14 @@ class WorkbookReader {
       final id = node.getAttribute('Id'), target = node.getAttribute('Target');
       if (id == null ||
           target == null ||
-          node.getAttribute('TargetMode') == 'External')
+          node.getAttribute('TargetMode') == 'External') {
         throw const FormatException('relationship');
+      }
       if (node.getAttribute('Type')?.endsWith('/worksheet') != true) continue;
       final path = target.startsWith('/') ? target.substring(1) : 'xl/$target';
-      if (!RegExp(r'^xl/worksheets/[^/\\]+\.xml$').hasMatch(path))
+      if (!RegExp(r'^xl/worksheets/[^/\\]+\.xml$').hasMatch(path)) {
         throw const FormatException('worksheet');
+      }
       paths[id] = path;
     }
     final shared = <String>[];
@@ -191,23 +202,26 @@ class WorkbookReader {
       final sst = book.xml('xl/sharedStrings.xml');
       for (final si in sst.findAllElements('si')) {
         final t = _text(si);
-        if (t.length > 4096 || shared.length >= 80000)
+        if (t.length > 4096 || shared.length >= 80000) {
           throw const FormatException('shared');
+        }
         shared.add(t);
       }
     }
     final result = <BookSheet>[];
     int cells = 0, allRows = 0, textSize = 0;
     for (final sheet in manifest.findAllElements('sheet')) {
-      if (['hidden', 'veryHidden'].contains(sheet.getAttribute('state')))
+      if (['hidden', 'veryHidden'].contains(sheet.getAttribute('state'))) {
         continue;
+      }
       final path =
           paths[sheet.attributes
               .where((a) => a.name.local == 'id')
               .firstOrNull
               ?.value];
-      if (path == null || result.length >= 20)
+      if (path == null || result.length >= 20) {
         throw const FormatException('sheet');
+      }
       final doc = book.xml(path);
       final rows = <List<String>>[];
       for (final row in doc.findAllElements('row')) {
@@ -216,10 +230,12 @@ class WorkbookReader {
         for (final cell in row.findElements('c')) {
           if (++cells > 220000) throw const FormatException('cells');
           final i = _column(cell.getAttribute('r'), values.length);
-          if (i >= 100 || i < values.length)
+          if (i >= 100 || i < values.length) {
             throw const FormatException('column');
-          if (cell.getElement('f') != null)
+          }
+          if (cell.getElement('f') != null) {
             throw const FormatException('formula');
+          }
           final value = cell.getElement('v')?.innerText ?? '';
           final s = switch (cell.getAttribute('t')) {
             's' => shared[int.parse(value)],
@@ -228,8 +244,9 @@ class WorkbookReader {
             _ => value,
           };
           textSize += s.length;
-          if (s.length > 4096 || textSize > 8000000)
+          if (s.length > 4096 || textSize > 8000000) {
             throw const FormatException('text');
+          }
           while (values.length < i) {
             values.add('');
           }
@@ -237,12 +254,13 @@ class WorkbookReader {
         }
         if (values.any((s) => s.trim().isNotEmpty)) rows.add(values);
       }
-      if (rows.isNotEmpty)
+      if (rows.isNotEmpty) {
         result.add((
           title: sheet.getAttribute('name') ?? '${result.length + 1}',
           rows: rows,
           epoch1904: epoch1904,
         ));
+      }
     }
     if (result.isEmpty) throw const FormatException('empty_workbook');
     return result;
@@ -254,8 +272,9 @@ class WorkbookReader {
         !serial.isFinite ||
         serial < 0 ||
         serial > 74000 ||
-        (!epoch1904 && serial.floor() == 60))
+        (!epoch1904 && serial.floor() == 60)) {
       throw const FormatException('excel_date');
+    }
     final base = epoch1904
         ? DateTime.utc(1904)
         : DateTime.utc(1899, 12, serial < 60 ? 31 : 30);

@@ -30,12 +30,13 @@ Map<int, String> get frequencyOptions => {
 };
 
 String backupFailure(Object e) {
-  if (e is ServiceFailure)
+  if (e is ServiceFailure) {
     return cloudReason(
       e.code == 'integrity' || e.code == 'backup_password'
           ? e.code
           : CloudLinks.errorCode(e),
     );
+  }
   if (e is FormatException) {
     return switch (e.message) {
       'changed' => t.sf.changed,
@@ -105,10 +106,11 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   void refresh() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         data = load();
       });
+    }
   }
 
   Future<void> run(Future<void> Function() task) async {
@@ -117,14 +119,16 @@ class _BackupPageState extends State<BackupPage> {
     try {
       await task();
     } catch (e) {
-      if (mounted && !(e is ServiceFailure && e.code == 'cancel'))
+      if (mounted && !(e is ServiceFailure && e.code == 'cancel')) {
         inform(context, backupFailure(e));
+      }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           working = false;
           data = load();
         });
+      }
     }
   }
 
@@ -151,8 +155,9 @@ class _BackupPageState extends State<BackupPage> {
       'Shocknet-$stamp.snb',
       'application/octet-stream',
       bytes,
-    ))
+    )) {
       return;
+    }
     await widget.db.putOption(BackupService.localStamp, utcNow());
     if (mounted) inform(context, t.sf.backup_ready);
   }
@@ -183,8 +188,9 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> replace(HistoryData incoming, {bool plain = false}) async {
-    if (incoming.schema != widget.db.schemaVersion)
+    if (incoming.schema != widget.db.schemaVersion) {
       throw const FormatException('history_version');
+    }
     final before = await backup.history.snapshot(chats: incoming.chats);
     if (!mounted) return;
     Widget overview(BuildContext ctx, String title, HistoryData history) =>
@@ -417,15 +423,17 @@ class _BackupPageState extends State<BackupPage> {
         child: FutureBuilder(
           future: data,
           builder: (ctx, snap) {
-            if (snap.hasError)
+            if (snap.hasError) {
               return EmptyNotice(
                 Icons.lock_outline_rounded,
                 t.sf.attention,
                 t.sf.backup_error,
                 action: TextButton(onPressed: refresh, child: Text(t.sf.retry)),
               );
-            if (!snap.hasData)
+            }
+            if (!snap.hasData) {
               return const Center(child: CircularProgressIndicator());
+            }
             final value = snap.requireData;
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),

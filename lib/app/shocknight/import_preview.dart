@@ -93,7 +93,7 @@ class _ImportPreviewState extends State<ImportPreview> {
     final list = await widget.db.rows(
       "SELECT id,name FROM accounts WHERE type='money' AND currencyId='RUB'",
     );
-    if (mounted)
+    if (mounted) {
       setState(() {
         categories = cats;
         accounts = {
@@ -101,6 +101,7 @@ class _ImportPreviewState extends State<ImportPreview> {
             row.read<String>('id'): row.read<String>('name'),
         };
       });
+    }
   }
 
   Future<void> edit(int i) async {
@@ -135,8 +136,9 @@ class _ImportPreviewState extends State<ImportPreview> {
           t.sf.check_total,
           '${t.sf.selected_n(n: mismatched)}. ${t.sf.uncertain}.',
           action: t.sf.proceed,
-        ))
+        )) {
       return;
+    }
     if (!mounted) return;
     setState(() => saving = true);
     try {
@@ -161,7 +163,7 @@ class _ImportPreviewState extends State<ImportPreview> {
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
               itemCount: drafts.length + 1,
               itemBuilder: (ctx, index) {
-                if (index == 0)
+                if (index == 0) {
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
                     child: Column(
@@ -206,6 +208,7 @@ class _ImportPreviewState extends State<ImportPreview> {
                       ],
                     ),
                   );
+                }
                 final i = index - 1;
                 final d = drafts[i];
                 final category = categories[d.categoryId];

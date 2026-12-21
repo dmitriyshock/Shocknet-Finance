@@ -48,8 +48,9 @@ class CategoryRing extends StatelessWidget {
         onTapUp: (tap) {
           final delta = tap.localPosition - Offset(diameter / 2, diameter / 2);
           if (delta.distance < diameter * .27 ||
-              delta.distance > diameter * .53)
+              delta.distance > diameter * .53) {
             return;
+          }
           final angle = ((delta.direction + math.pi / 2) / (2 * math.pi)) % 1;
           double end = 0;
           for (final (index, weight) in weights.indexed) {
@@ -488,8 +489,9 @@ class _LinePainter extends CustomPainter {
       } else {
         path.lineTo(x, y);
       }
-      if (values.length == 1)
+      if (values.length == 1) {
         canvas.drawCircle(Offset(x, y), 3, Paint()..color = color);
+      }
     }
     canvas.save();
     canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));

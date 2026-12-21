@@ -40,15 +40,17 @@ class CategoryProposal {
     final list = <({int index, String label})>[];
     void add(int i, String raw) {
       final label = _label(raw);
-      if (label.isNotEmpty && list.length < 60)
+      if (label.isNotEmpty && list.length < 60) {
         list.add((index: i, label: label));
+      }
     }
 
     if (d.kind != FlowKind.transfer) {
       if (d.items.isEmpty) {
         if ((d.categoryId == null || d.categoryId == '18') &&
-            rules.suggest(d) == null)
+            rules.suggest(d) == null) {
           add(-1, d.merchant);
+        }
       } else {
         for (final (i, item) in d.items.indexed) {
           if (item.categoryId != null && item.categoryId != '18') continue;
@@ -67,8 +69,9 @@ class CategoryProposal {
     ModelSelection selection,
     ModelRequest request,
   ) async {
-    if (candidates.isEmpty || categories.isEmpty)
+    if (candidates.isEmpty || categories.isEmpty) {
       throw const FormatException('empty');
+    }
     final result = await request.run(
       selected: selection,
       instructions:
@@ -77,22 +80,25 @@ class CategoryProposal {
           'index in categories or null when uncertain. Never change the number of elements.',
       input: jsonEncode(payload),
     );
-    if (result.calls.isNotEmpty || result.text.length > 2000)
+    if (result.calls.isNotEmpty || result.text.length > 2000) {
       throw const ServiceFailure('incomplete');
+    }
     return apply(result.text);
   }
 
   FinanceDraft apply(String output) {
     final choices = jsonDecode(output);
-    if (choices is! List || choices.length != candidates.length)
+    if (choices is! List || choices.length != candidates.length) {
       throw const FormatException('categories');
+    }
     final items = draft.items.toList();
     String? main = draft.categoryId;
     for (final (i, c) in candidates.indexed) {
       final v = choices[i];
       if (v == null) continue;
-      if (v is! int || v < 0 || v >= categories.length)
+      if (v is! int || v < 0 || v >= categories.length) {
         throw const FormatException('category');
+      }
       final id = categories[v].id;
       if (c.index < 0) {
         main = id;

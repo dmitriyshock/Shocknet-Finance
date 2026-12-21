@@ -77,15 +77,19 @@ String answerText(ToolAnswer result, String prompt) {
     lines.add(t.sf.no_results);
   } else {
     amount(t.sf.expenses, result.expense);
-    if ((result.income ?? 0) != 0 || i.name == 'generate_report')
+    if ((result.income ?? 0) != 0 || i.name == 'generate_report') {
       amount(t.sf.income, result.income);
-    if (result.purchases != null && result.purchases! > 0)
+    }
+    if (result.purchases != null && result.purchases! > 0) {
       lines.add('${t.sf.purchases}  ·  ${result.purchases}');
-    if (result.average != null && result.purchases! > 1)
+    }
+    if (result.average != null && result.purchases! > 1) {
       amount(t.sf.average, result.average);
+    }
   }
-  if (RegExp('баланс|остат|остал', caseSensitive: false).hasMatch(prompt))
+  if (RegExp('баланс|остат|остал', caseSensitive: false).hasMatch(prompt)) {
     amount(t.sf.balance, result.balance);
+  }
   if (result.categorized &&
       result.rows.isNotEmpty &&
       (result.rows.first.minor ?? 0) > 0 &&

@@ -40,15 +40,17 @@ class AiAccess {
     final provider = AiProvider.values.byName(parsed['provider'] as String);
     final owner = parsed['owner'] as String;
     final model = parsed['model'] as String;
-    if (provider == AiProvider.local || owner.isEmpty || !checkedName(model))
+    if (provider == AiProvider.local || owner.isEmpty || !checkedName(model)) {
       return localModel;
+    }
     if (provider == AiProvider.chatgpt) {
       final session = await plan.profile();
       if (session == null ||
           !session.mayUsePlan ||
           session.clientId != owner ||
-          !session.acknowledged)
+          !session.acknowledged) {
         return localModel;
+      }
     } else if (owner != await keys.selected(GroqPurpose.chat)) {
       return localModel;
     }
@@ -89,10 +91,12 @@ class AiAccess {
   }
 
   Future<String> _bearer(ModelSelection model) async {
-    if (model.provider == AiProvider.local || await selected() != model)
+    if (model.provider == AiProvider.local || await selected() != model) {
       throw const ServiceFailure('sign_in');
-    if (model.provider == AiProvider.groq)
+    }
+    if (model.provider == AiProvider.groq) {
       return keys.get(GroqPurpose.chat, key: model.owner);
+    }
     return (await plan.active(id: model.owner)).access!;
   }
 }
@@ -131,8 +135,9 @@ class ModelRequest {
         instructions.length > 14000 ||
         context.length > 4 ||
         context.any((v) => v.length > 4000) ||
-        tools.length > 20)
+        tools.length > 20) {
       throw const FormatException('input');
+    }
     final token = await access._bearer(selected);
     check();
     final plan = selected.provider == AiProvider.chatgpt;
@@ -236,8 +241,9 @@ class ModelRequest {
     bool complete = false, finished = false;
     void append(Object? v) {
       if (v is! String || v.isEmpty) return;
-      if (text.length + v.length > 64000)
+      if (text.length + v.length > 64000) {
         throw const ServiceFailure('too_large');
+      }
       text.write(v);
       delta?.call(v);
     }
@@ -247,8 +253,9 @@ class ModelRequest {
           !allowed.contains(name) ||
           args is! String ||
           args.length > 8192 ||
-          calls.length >= 4)
+          calls.length >= 4) {
         throw const ServiceFailure('tool');
+      }
       final values = jsonDecode(args);
       if (values is! JsonObject) throw const ServiceFailure('tool');
       calls.add((name: name, arguments: values));
@@ -257,11 +264,13 @@ class ModelRequest {
     void preserve(Object? item) {
       if (item is! JsonObject || item['type'] != 'function_call') return;
       final scope = item['namespace'];
-      if (scope != null && scope != namespace)
+      if (scope != null && scope != namespace) {
         throw const ServiceFailure('tool');
+      }
       final id = item['call_id'] ?? item['id'];
-      if (id is! String || id.isEmpty || id.length > 256)
+      if (id is! String || id.isEmpty || id.length > 256) {
         throw const ServiceFailure('tool');
+      }
       outputs[id] = item;
     }
 
@@ -296,8 +305,9 @@ class ModelRequest {
             final result = data['response'];
             if (result is Map &&
                 result['status'] != null &&
-                result['status'] != 'completed')
+                result['status'] != 'completed') {
               throw const ServiceFailure('incomplete');
+            }
             if (result is Map && result['output'] is List) {
               for (final item in result['output'] as List) {
                 preserve(item);
@@ -313,8 +323,9 @@ class ModelRequest {
         final first = choices.first as Map;
         final reason = first['finish_reason'];
         if (reason != null) {
-          if (reason != 'stop' && reason != 'tool_calls')
+          if (reason != 'stop' && reason != 'tool_calls') {
             throw const ServiceFailure('incomplete');
+          }
           finished = true;
         }
         final fields = first['delta'];
@@ -322,8 +333,9 @@ class ModelRequest {
         append(fields['content']);
         for (final tool in fields['tool_calls'] as List? ?? const []) {
           final index = tool['index'];
-          if (index is! int || index < 0 || index >= 4)
+          if (index is! int || index < 0 || index >= 4) {
             throw const ServiceFailure('tool');
+          }
           final state = pending.putIfAbsent(
             index,
             () => (name: StringBuffer(), args: StringBuffer()),
@@ -331,10 +343,12 @@ class ModelRequest {
           final function = tool['function'];
           if (function is! Map) continue;
           if (function['name'] is String) state.name.write(function['name']);
-          if (function['arguments'] is String)
+          if (function['arguments'] is String) {
             state.args.write(function['arguments']);
-          if (state.name.length > 150 || state.args.length > 8192)
+          }
+          if (state.name.length > 150 || state.args.length > 8192) {
             throw const ServiceFailure('tool');
+          }
         }
       }
     }
@@ -346,8 +360,9 @@ class ModelRequest {
     for (final i in pending.keys.toList()..sort()) {
       addTool(pending[i]!.name.toString(), pending[i]!.args.toString());
     }
-    if (text.toString().trim().isEmpty && calls.isEmpty)
+    if (text.toString().trim().isEmpty && calls.isEmpty) {
       throw const ServiceFailure('bad_response');
+    }
     return (text: text.toString().trim(), calls: calls);
   }
 }

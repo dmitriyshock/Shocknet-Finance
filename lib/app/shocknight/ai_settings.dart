@@ -19,19 +19,23 @@ String aiLabel(AiProvider provider) => switch (provider) {
 };
 
 String aiReason(Object error, {bool groq = false}) {
-  if (error is PlatformException && error.code == 'microphone')
+  if (error is PlatformException && error.code == 'microphone') {
     return t.sf.microphone;
-  if (error is TimeoutException || error is http.ClientException)
+  }
+  if (error is TimeoutException || error is http.ClientException) {
     return t.sf.no_network;
+  }
   if (error is! ServiceFailure) return reasonFor(error);
   if (error.status == 401) return groq ? t.sf.key_invalid : t.sf.auth_failure;
   if (error.status == 429 ||
       error.code.contains('limit') ||
-      error.code.contains('quota'))
+      error.code.contains('quota')) {
     return t.sf.ai_limit;
+  }
   if (error.status != null && error.status! >= 500) return t.sf.no_network;
-  if (error.code.contains('unsupported') || error.code.contains('model'))
+  if (error.code.contains('unsupported') || error.code.contains('model')) {
     return t.sf.model_error;
+  }
   return switch (error.code) {
     'sign_in' ||
     'access_denied' ||
@@ -59,8 +63,9 @@ Future<void> manageUsage(BuildContext context) async {
     if (await launchUrl(
       Uri.https('chatgpt.com', '/settings/usage'),
       mode: LaunchMode.externalApplication,
-    ))
+    )) {
       return;
+    }
   } catch (_) {}
   if (context.mounted) inform(context, t.sf.no_network);
 }
@@ -105,10 +110,11 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
   }
 
   void refresh() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         view = read();
       });
+    }
   }
 
   Future<void> run(Future<void> Function() action, {bool key = false}) async {
@@ -176,8 +182,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           '${aiLabel(provider)} · ${models[name]}',
           t.sf.provider_info,
           action: t.sf.grant_ai,
-        ))
+        )) {
           return;
+        }
         await ai.enable(provider, name);
       }, key: provider == AiProvider.groq);
 
@@ -213,12 +220,13 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
     if (!mounted) return;
     if (value == 1) await select(AiProvider.chatgpt, profile: profile);
     if (value == 2) await signIn(profile);
-    if (value == 3)
+    if (value == 3) {
       await run(() async {
         if ((await ai.selected()).owner == profile.clientId) await ai.disable();
         final ok = await ai.plan.signOut(profile.clientId);
         if (mounted && !ok) inform(context, t.sf.sign_out_failed);
       });
+    }
   }
 
   Future<void> keyMenu(GroqKey key) async {
@@ -271,7 +279,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
         : FutureBuilder(
             future: view,
             builder: (ctx, snap) {
-              if (snap.hasError)
+              if (snap.hasError) {
                 return EmptyNotice(
                   Icons.lock_outline_rounded,
                   t.sf.attention,
@@ -281,8 +289,10 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                     child: Text(t.sf.retry),
                   ),
                 );
-              if (!snap.hasData)
+              }
+              if (!snap.hasData) {
                 return const Center(child: CircularProgressIndicator());
+              }
               final data = snap.requireData;
               final selected = data.selection;
               final onPhone = selected.provider == AiProvider.local;
@@ -418,8 +428,9 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
                                   for (final id in whisperModels)
                                     if (live.contains(id)) id: id,
                                 };
-                                if (supported.isEmpty)
+                                if (supported.isEmpty) {
                                   throw const ServiceFailure('model');
+                                }
                                 final id = await choose<String>(
                                   context,
                                   t.sf.voice_model,

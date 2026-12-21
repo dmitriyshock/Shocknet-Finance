@@ -486,12 +486,12 @@ class ReceiptParser {
     r'(?:^|\D)(\d{1,2}[./-]\d{1,2}[./-](?:20\d\d|19\d\d)|(?:20\d\d|19\d\d)-\d\d-\d\d)(?:[T ,]+(\d{1,2}:\d\d(?::\d\d)?))?(?:$|\D)',
   );
   static final _total = RegExp(
-    '^(?:итого(?:вая сумма| к оплате| с учетом скид[оки]*)?|итог|к оплате|сумма чека|всего(?: к оплате)?|сумма расч[её]та|полная стоимость|оплачено)' +
-        r'\s*(?:\(\s*руб\.?\s*\)|₽)?\s*[:=—-]?\s*(' +
-        _money +
-        r')\s*' +
-        _currency +
-        r'\s*$',
+    '^(?:итого(?:вая сумма| к оплате| с учетом скид[оки]*)?|итог|к оплате|сумма чека|всего(?: к оплате)?|сумма расч[её]та|полная стоимость|оплачено)'
+    r'\s*(?:\(\s*руб\.?\s*\)|₽)?\s*[:=—-]?\s*('
+    '$_money'
+    r')\s*'
+    '$_currency'
+    r'\s*$',
     caseSensitive: false,
   );
   static final _totalHeader = RegExp(
@@ -629,7 +629,10 @@ class ReceiptParser {
       if (RegExp(r'^\d{1,4}\.?$').hasMatch(cells.first)) cells.removeAt(0);
       if (cells.length >= 4) {
         final qty = RegExp(
-          '^(' + _qty + r')\s*' + _unit + r'$',
+          '^($_qty'
+          r')\s*'
+          '$_unit'
+          r'$',
           caseSensitive: false,
         );
         final q = qty.firstMatch(cells[1]);

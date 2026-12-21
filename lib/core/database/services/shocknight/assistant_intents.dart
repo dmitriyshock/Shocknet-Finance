@@ -106,8 +106,9 @@ Intent checkCall(FunctionCall call, ReportWindow selected) {
   if (!toolDescriptions.containsKey(tool)) throw const FormatException('tool');
   for (final e in args.entries) {
     final def = _arguments[e.key];
-    if (def == null || !_allows(tool, e.key))
+    if (def == null || !_allows(tool, e.key)) {
       throw const FormatException('parameter');
+    }
     if (def['type'] == 'boolean') {
       if (e.value is! bool) throw const FormatException('boolean');
     } else {
@@ -115,14 +116,16 @@ Intent checkCall(FunctionCall call, ReportWindow selected) {
       if (s is! String ||
           s.length > 120 ||
           s.trim().isEmpty ||
-          cleanText(s) != s)
+          cleanText(s) != s) {
         throw const FormatException('text');
+      }
     }
   }
   DateTime parse(String key) {
     final value = args[key];
-    if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value))
+    if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
       throw const FormatException('date');
+    }
     final p = value.split('-').map(int.parse).toList();
     return checkedDate(p[0], p[1], p[2]);
   }
@@ -186,17 +189,21 @@ String? commandTool(String text) {
   final q = normalizeName(text);
   if (RegExp(
     '^(пожалуйста )?(добавь|запиши|записать|добавить|создай|внеси|создать|add|create) ',
-  ).hasMatch(q))
+  ).hasMatch(q)) {
     return 'create_transaction';
-  if (RegExp('^(пожалуйста )?(удали|удалить|убери|delete) ').hasMatch(q))
+  }
+  if (RegExp('^(пожалуйста )?(удали|удалить|убери|delete) ').hasMatch(q)) {
     return 'delete_transaction';
+  }
   if (RegExp(
     '^(пожалуйста )?(измени категори|перенеси в категори|категоризируй|смени категори|categorize)',
-  ).hasMatch(q))
+  ).hasMatch(q)) {
     return 'categorize_transaction';
+  }
   if (RegExp('^(пожалуйста )?(измени|поменяй|обнови|исправь|update|edit) ')
-      .hasMatch(q))
+      .hasMatch(q)) {
     return 'update_transaction';
+  }
   return null;
 }
 
@@ -288,8 +295,9 @@ Intent localIntent(String text, ReportWindow selected, DateTime now) {
     ).firstMatch(q);
     if (m != null &&
         !RegExp('все |часто|чаще|покупаю|период|операци|расход|чек|перевод')
-            .hasMatch(m[1]!))
+            .hasMatch(m[1]!)) {
       query = m[1]!;
+    }
   }
   final tool =
       command ??

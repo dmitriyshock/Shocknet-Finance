@@ -35,8 +35,9 @@ abstract final class ProtectedFile {
   }
 
   static Future<Uint8List> seal(Uint8List data, String password) {
-    if (data.isEmpty || data.length > maxSize - _overhead)
+    if (data.isEmpty || data.length > maxSize - _overhead) {
       throw const ServiceFailure('too_large');
+    }
     return Isolate.run(() async {
       final random = Random.secure();
       final salt = List<int>.generate(16, (_) => random.nextInt(256));

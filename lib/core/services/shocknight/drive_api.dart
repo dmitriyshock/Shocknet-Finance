@@ -17,8 +17,9 @@ typedef DriveVersion = ({
 
 class DriveApi {
   DriveApi(this.session, this.client) {
-    if (session.service != GoogleService.drive)
+    if (session.service != GoogleService.drive) {
       throw const ServiceFailure('permission');
+    }
   }
   final GoogleSession session;
   final http.Client client;
@@ -32,8 +33,9 @@ class DriveApi {
   DriveVersion _version(Object? data) {
     if (data is! Map ||
         data['id'] is! String ||
-        !_id.hasMatch(data['id'] as String))
+        !_id.hasMatch(data['id'] as String)) {
       throw const ServiceFailure('bad_response');
+    }
     final properties = data['appProperties'];
     final size = int.tryParse(data['size'].toString());
     final time = DateTime.tryParse(data['createdTime'].toString());
@@ -42,13 +44,16 @@ class DriveApi {
         size == null ||
         size < 53 ||
         size > ProtectedFile.maxSize ||
-        time == null)
+        time == null) {
       throw const ServiceFailure('integrity');
+    }
     final digest = properties['sha256'];
-    if (digest is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest))
+    if (digest is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest)) {
       throw const ServiceFailure('integrity');
-    if (data['sha256Checksum'] != null && digest != data['sha256Checksum'])
+    }
+    if (data['sha256Checksum'] != null && digest != data['sha256Checksum']) {
       throw const ServiceFailure('integrity');
+    }
     return (
       id: data['id'] as String,
       created: time.toUtc(),
@@ -71,7 +76,7 @@ class DriveApi {
         'fields': 'nextPageToken,files($_fields)',
         'q':
             "trashed=false and appProperties has { key='format' and value='$_marker' }",
-        if (next != null) 'pageToken': next,
+        'pageToken': ?next,
       });
       final data = await session.send(uri, (q) => requestJson(client, q));
       final files = data['files'];
@@ -99,8 +104,9 @@ class DriveApi {
   /// Drive's resumable protocol accepts a complete PUT. A broken connection
   /// leaves an incomplete session, never a replacement of an existing backup.
   Future<DriveVersion> create(Uint8List encrypted) async {
-    if (!ProtectedFile.supported(encrypted))
+    if (!ProtectedFile.supported(encrypted)) {
       throw const ServiceFailure('integrity');
+    }
     final digest = digestBytes(encrypted);
     final target = Uri.https(_host, _upload, {
       'uploadType': 'resumable',
@@ -146,8 +152,9 @@ class DriveApi {
       return requestJson(client, q, timeout: _timeout);
     }, method: 'PUT');
     final version = _version(response);
-    if (version.bytes != encrypted.length || version.sha256 != digest)
+    if (version.bytes != encrypted.length || version.sha256 != digest) {
       throw const ServiceFailure('integrity');
+    }
     if (response['sha256Checksum'] == null) await download(version);
     return version;
   }

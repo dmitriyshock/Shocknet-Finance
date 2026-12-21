@@ -6,7 +6,6 @@ import 'package:http/testing.dart';
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/shocknight/cloud_links.dart';
 import 'package:monekin/core/database/services/shocknight/gmail_sync.dart';
-import 'package:monekin/core/database/services/shocknight/queries.dart';
 import 'package:monekin/core/services/shocknight/gmail_api.dart';
 import 'package:monekin/core/services/shocknight/google_access.dart';
 import 'package:monekin/core/services/shocknight/network.dart';
@@ -71,7 +70,7 @@ void main() {
     'messages': [
       for (final id in ids) {'id': id},
     ],
-    if (next != null) 'nextPageToken': next,
+    'nextPageToken': ?next,
   };
   Map<String, dynamic> history(List<String> ids, String cursor) => {
     'historyId': cursor,
@@ -131,14 +130,16 @@ void main() {
           failure = 0;
           return http.Response('error', status);
         }
-        if (id == 'profile')
+        if (id == 'profile') {
           return ok({'emailAddress': google.account, 'historyId': '100'});
+        }
         if (id == 'history' && expired) {
           expired = false;
           return http.Response('', 404);
         }
-        if (id == failMessage && u.queryParameters['format'] == 'full')
+        if (id == failMessage && u.queryParameters['format'] == 'full') {
           throw http.ClientException('offline');
+        }
         return ok(response(u));
       }),
     );
@@ -175,12 +176,13 @@ void main() {
         expect(u.queryParameters['startHistoryId'], '100');
         return history(['1', '2', '2', '3'], '231');
       }
-      if (u.path.endsWith('/3'))
+      if (u.path.endsWith('/3')) {
         return metadata(
           '3',
           sender: 'nobody@evil-ofd.ru',
           subject: 'Личное письмо',
         );
+      }
       return fallback(u);
     };
     final next = await sync.refresh(key, background: true);
@@ -265,8 +267,9 @@ void main() {
     response = (u) {
       final id = u.pathSegments.last;
       if (id == 'messages') return list(['1', '2', '3', '4']);
-      if (u.queryParameters['format'] == 'metadata')
+      if (u.queryParameters['format'] == 'metadata') {
         return metadata(id, valid: id != '1');
+      }
       return switch (id) {
         '1' => message(ofdExample),
         '2' => message('Подробности на https://example.test/receipt'),

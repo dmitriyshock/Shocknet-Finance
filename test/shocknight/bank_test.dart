@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 import 'package:monekin/core/models/imports/draft.dart';
 import 'package:monekin/core/services/shocknight/bank_reader.dart';

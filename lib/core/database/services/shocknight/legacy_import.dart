@@ -74,8 +74,9 @@ abstract final class LegacyImport {
       if (version == null ||
           version < 4 ||
           version > 15 ||
-          src.select('PRAGMA quick_check(1)').single.values.first != 'ok')
+          src.select('PRAGMA quick_check(1)').single.values.first != 'ok') {
         throw const FormatException('history_version');
+      }
       Database db = src;
       if (version < 15) {
         final trusted = jsonDecode(localSchemas);

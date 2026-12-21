@@ -87,14 +87,16 @@ class HistoryData {
     };
     final digest = digestBytes(utf8.encode(jsonEncode(content)));
     final bytes = utf8.encode(jsonEncode({...content, 'sha256': digest}));
-    if (bytes.length > maxHistoryBytes)
+    if (bytes.length > maxHistoryBytes) {
       throw const FormatException('too_large');
+    }
     return bytes;
   }
 
   static HistoryData decode(Uint8List bytes) {
-    if (bytes.length > maxHistoryBytes)
+    if (bytes.length > maxHistoryBytes) {
       throw const FormatException('too_large');
+    }
     final raw = jsonDecode(utf8.decode(bytes));
     if (raw is! Map<String, dynamic> ||
         !const {
@@ -111,8 +113,9 @@ class HistoryData {
       throw const FormatException('history_version');
     }
     final sha = raw.remove('sha256');
-    if (sha != digestBytes(utf8.encode(jsonEncode(raw))))
+    if (sha != digestBytes(utf8.encode(jsonEncode(raw)))) {
       throw const FormatException('integrity');
+    }
     final input = raw['tables'] as Map<String, dynamic>;
     final data = HistoryData(
       schema: raw['schema'] as int,
@@ -121,13 +124,15 @@ class HistoryData {
       chats: raw['chats'] as bool,
       tables: {},
     );
-    if (input.length != data.names.length)
+    if (input.length != data.names.length) {
       throw const FormatException('tables');
+    }
     int records = 0;
     for (final key in data.names) {
       final rows = input[key];
-      if (rows is! List || rows.any((e) => e is! Map<String, dynamic>))
+      if (rows is! List || rows.any((e) => e is! Map<String, dynamic>)) {
         throw const FormatException('table');
+      }
       records += rows.length;
       if (records > maxHistoryRows) throw const FormatException('too_large');
       data.tables[key] = rows.cast<HistoryRow>();
@@ -187,16 +192,18 @@ class HistoryService {
     for (final id in parents.keys) {
       var key = parents[id], n = 0;
       while (key != null) {
-        if (++n > depth || key == id || !parents.containsKey(key))
+        if (++n > depth || key == id || !parents.containsKey(key)) {
           throw const FormatException('hierarchy');
+        }
         key = parents[key];
       }
     }
   }
 
   static void _validateRows(HistoryData data, HistoryColumns schema) {
-    if (schema.length != data.tables.length)
+    if (schema.length != data.tables.length) {
       throw const FormatException('schema');
+    }
     int count = 0;
     for (final entry in schema.entries) {
       final rows = data.tables[entry.key];
@@ -204,11 +211,13 @@ class HistoryService {
       count += rows.length;
       if (count > maxHistoryRows) throw const FormatException('too_large');
       for (final r in rows) {
-        if (r.length != entry.value.length)
+        if (r.length != entry.value.length) {
           throw const FormatException('columns');
+        }
         for (final column in entry.value) {
-          if (!r.containsKey(column.name))
+          if (!r.containsKey(column.name)) {
             throw const FormatException('columns');
+          }
           final v = r[column.name];
           if (v == null) continue;
           final correct = switch (column.type) {
@@ -231,29 +240,34 @@ class HistoryService {
                 'changed',
                 'purchased',
               }.contains(column.name)) {
-            if (v.length > 60 || DateTime.tryParse(v) == null)
+            if (v.length > 60 || DateTime.tryParse(v) == null) {
               throw const FormatException('date');
+            }
           }
         }
       }
     }
     final currencies = data.tables['currencies']!;
     if (!currencies.any((e) => e['code'] == data.currency) ||
-        !currencies.any((e) => e['code'] == 'RUB' && e['decimalPlaces'] == 2))
+        !currencies.any((e) => e['code'] == 'RUB' && e['decimalPlaces'] == 2)) {
       throw const FormatException('currency');
+    }
     for (final e in currencies) {
       final precision = e['decimalPlaces'];
-      if (precision is! int || precision < 0 || precision > 8)
+      if (precision is! int || precision < 0 || precision > 8) {
         throw const FormatException('precision');
+      }
     }
     _validateTree(data.tables['categories']!, 'parentCategoryID', 1);
     _validateTree(data.tables['taxonomyCategories']!, 'parentID', 48);
     _validateTree(data.tables['sf_receipts']!, 'original_id', 32);
     for (final tx in data.tables['transactions']!) {
-      if (tx['intervalEach'] is int && (tx['intervalEach'] as int) <= 0)
+      if (tx['intervalEach'] is int && (tx['intervalEach'] as int) <= 0) {
         throw const FormatException('interval');
-      if (tx['type'] == 'T' && tx['accountID'] == tx['receivingAccountID'])
+      }
+      if (tx['type'] == 'T' && tx['accountID'] == tx['receivingAccountID']) {
         throw const FormatException('transfer');
+      }
     }
   }
 
@@ -262,8 +276,9 @@ class HistoryService {
     final integrity = await db.rows('PRAGMA integrity_check(1)');
     if (fk.isNotEmpty ||
         integrity.length != 1 ||
-        integrity.single.data.values.first != 'ok')
+        integrity.single.data.values.first != 'ok') {
       throw const FormatException('integrity');
+    }
     final incorrect = await db.firstRow('''
       SELECT l.tx FROM sf_ledger l JOIN transactions t ON t.id=l.tx
       JOIN accounts a ON a.id=t.accountID
@@ -279,22 +294,25 @@ class HistoryService {
       JOIN transactions t ON l.tx=t.id
       GROUP BY r.id HAVING SUM(abs(t.valueMinor)) != r.total_minor LIMIT 1
     ''');
-    if (incorrect != null || unbalanced != null)
+    if (incorrect != null || unbalanced != null) {
       throw const FormatException('integrity');
+    }
   }
 
   /// Replace only whitelisted history. All foreign keys and integrity checks
   /// are tested before commit. Credentials, lock settings, cloud grants,
   /// executable preferences and the installed schema stay local.
   Future<void> replace(HistoryData data, {required String expected}) async {
-    if (data.schema != db.schemaVersion)
+    if (data.schema != db.schemaVersion) {
       throw const FormatException('history_version');
+    }
     final fields = await columns(chats: data.chats);
     _validateRows(data, fields);
     await db.transaction(() async {
       await db.customStatement('UPDATE sf_sync SET enabled=enabled WHERE 0');
-      if ((await snapshot(chats: data.chats)).fingerprint != expected)
+      if ((await snapshot(chats: data.chats)).fingerprint != expected) {
         throw const FormatException('changed');
+      }
       await db.customStatement('PRAGMA defer_foreign_keys=ON');
       await db.customStatement(
         "UPDATE sf_sync SET enabled=0 WHERE id LIKE 'drive:%'",

@@ -60,8 +60,9 @@ abstract final class WorkbookWriter {
     if (data.isEmpty ||
         data.first.isEmpty ||
         data.first.length > 100 ||
-        data.length > 1048576)
+        data.length > 1048576) {
       throw const FormatException('sheet');
+    }
     final n = data.first.length;
     final bottom = '${_column(n)}${data.length}';
     final out = StringBuffer(
@@ -122,8 +123,9 @@ abstract final class WorkbookWriter {
   }
 
   static Uint8List create(Map<String, TableRows> sheets) {
-    if (sheets.isEmpty || sheets.length > 20)
+    if (sheets.isEmpty || sheets.length > 20) {
       throw const FormatException('count');
+    }
     final archive = Archive();
     void put(String path, String content) =>
         archive.add(ArchiveFile.string(path, '$_declaration$content'));
@@ -144,8 +146,9 @@ abstract final class WorkbookWriter {
       final id = i + 1, name = entry.key;
       if (name.isEmpty ||
           name.length > 31 ||
-          RegExp(r'[\\/*?:\[\]]').hasMatch(name))
+          RegExp(r'[\\/*?:\[\]]').hasMatch(name)) {
         throw const FormatException('sheet_name');
+      }
       final file = 'worksheets/sheet$id.xml';
       manifest.write(
         '<Override PartName="/xl/$file" ContentType="$_mime.worksheet+xml"/>',

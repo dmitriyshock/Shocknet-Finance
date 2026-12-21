@@ -149,8 +149,9 @@ void main() {
           call: (name: name, arguments: const {}),
         );
         expect(data.intent.name, name);
-        if (commands.containsKey(name))
+        if (commands.containsKey(name)) {
           expect(data.aggregate, throwsFormatException);
+        }
         if (name == 'create_transaction') {
           expect(data.drafts.single.totalMinor, 150000);
           expect(data.drafts.single.categoryId, '5_2');

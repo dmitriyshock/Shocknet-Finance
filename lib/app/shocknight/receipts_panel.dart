@@ -89,10 +89,11 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
   }
 
   void reload() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         inbox = load();
       });
+    }
   }
 
   Future<void> inspect(SfImport item) async {
@@ -166,8 +167,9 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
             t.sf.ignore,
             t.sf.ignore_info,
             action: t.sf.ignore,
-          ))
+          )) {
             await ledger.dismiss(item.id);
+          }
         case 5:
           if (await confirmAction(
             context,
@@ -182,13 +184,14 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
       }
       reload();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         inform(
           context,
           e is FormatException && e.message == 'batch_changed'
               ? t.sf.changed
               : reasonFor(e),
         );
+      }
     }
   }
 

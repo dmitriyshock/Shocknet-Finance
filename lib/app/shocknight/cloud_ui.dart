@@ -46,8 +46,9 @@ Future<bool> forgetGoogle(
     revoke ? t.sf.revoke_info : t.sf.disconnect_info,
     action: revoke ? t.sf.revoke : t.sf.disconnect,
     danger: true,
-  ))
+  )) {
     return false;
+  }
   try {
     await links.disconnect(id, revoke: revoke);
     return true;

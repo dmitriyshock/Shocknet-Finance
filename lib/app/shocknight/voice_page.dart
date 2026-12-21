@@ -41,10 +41,11 @@ class _VoicePageState extends State<VoicePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.initial != null)
+    if (widget.initial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(transcribe(widget.initial!));
       });
+    }
   }
 
   @override
@@ -52,8 +53,9 @@ class _VoicePageState extends State<VoicePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     generation++;
     timer?.cancel();
-    if (recording)
+    if (recording) {
       unawaited(widget.documents.cancelRecording().catchError((_) {}));
+    }
     client?.close();
     transcript.dispose();
     super.dispose();
@@ -86,12 +88,13 @@ class _VoicePageState extends State<VoicePage> with WidgetsBindingObserver {
   }
 
   void failure(Object error) {
-    if (mounted)
+    if (mounted) {
       setState(() {
         recording = false;
         busy = false;
         warning = aiReason(error, groq: true);
       });
+    }
   }
 
   Future<void> start() async {
@@ -174,8 +177,9 @@ class _VoicePageState extends State<VoicePage> with WidgetsBindingObserver {
             '${t.sf.audio_privacy}\n\n$model',
             action: t.sf.send,
           ) ||
-          !mounted)
+          !mounted) {
         return;
+      }
       setState(() {
         warning = null;
         busy = true;

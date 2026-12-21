@@ -242,8 +242,9 @@ Future<ReportWindow?> choosePeriod(
     WindowUnit.all: t.sf.any_time,
   }, selected: current.unit);
   if (unit == null || !context.mounted) return null;
-  if (unit != WindowUnit.range)
+  if (unit != WindowUnit.range) {
     return ReportWindow.forDate(DateTime.now(), unit);
+  }
   final dates = await showDateRangePicker(
     context: context,
     firstDate: DateTime(1900),
@@ -343,7 +344,7 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(child: Text(label, style: context.subhead)),
-      if (trailing != null) trailing!,
+      ?trailing,
       if (onTap != null)
         TextButton(onPressed: onTap, child: Text(action ?? t.sf.show_all)),
     ],

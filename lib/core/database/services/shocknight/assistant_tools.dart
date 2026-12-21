@@ -286,8 +286,9 @@ class AssistantTools {
             purchases: purchases.length,
           );
         case 'compare_periods':
-          if (w.unit == WindowUnit.all && intent.previous == null)
+          if (w.unit == WindowUnit.all && intent.previous == null) {
             throw const FormatException('comparison');
+          }
           final prior = await report(intent.previous ?? w.shift(-1));
           return ToolAnswer(
             intent,

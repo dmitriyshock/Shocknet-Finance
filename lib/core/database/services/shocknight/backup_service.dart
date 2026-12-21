@@ -58,8 +58,9 @@ class RecoveryFile {
   Future<HistoryData> read() async {
     final password = await vault.read(_slot);
     final file = await _file();
-    if (password == null || !await file.exists())
+    if (password == null || !await file.exists()) {
       throw const ServiceFailure('integrity');
+    }
     return readHistory(
       await ProtectedFile.open(await file.readAsBytes(), password),
     );
@@ -86,8 +87,9 @@ class BackupService {
   static const localStamp = 'backup.local.date';
   void close() => client.close();
   Future<Uint8List> encrypted(String password) async {
-    if (!ProtectedFile.validPassword(password))
+    if (!ProtectedFile.validPassword(password)) {
       throw const ServiceFailure('backup_password');
+    }
     final snapshot = await db.transaction(() async {
       await history.check();
       return history.snapshot(chats: true);
@@ -118,8 +120,9 @@ class BackupService {
     HistoryData data, {
     required String expected,
   }) => CloudLock(db).run(() async {
-    if (data.schema != db.schemaVersion)
+    if (data.schema != db.schemaVersion) {
       throw const FormatException('history_version');
+    }
     final before = await history.snapshot(chats: data.chats);
     if (before.fingerprint != expected) throw const FormatException('changed');
     await recovery.save(before);
@@ -127,8 +130,9 @@ class BackupService {
     for (final s in await db.select(db.sfSync).get()) {
       try {
         await links.jobs.cancel(s.id);
-        if (s.id.startsWith('drive:'))
+        if (s.id.startsWith('drive:')) {
           await links.vault.put('backup.${s.id}', null);
+        }
       } catch (_) {
         // The SQLite enabled flag is authoritative, even on scheduler failure.
       }
@@ -162,8 +166,9 @@ class BackupService {
     return lock.run(() async {
       try {
         final row = await links.link(key);
-        if (row == null || background && row.enabled == 0)
+        if (row == null || background && row.enabled == 0) {
           throw const ServiceFailure('cancel');
+        }
         final session = await links.open(
           GoogleService.drive,
           key: key,
@@ -188,16 +193,19 @@ class BackupService {
     int minutes = 1440,
     String? password,
   }) => CloudLock(db).run(() async {
-    if (!key.startsWith('drive:') || await links.link(key) == null)
+    if (!key.startsWith('drive:') || await links.link(key) == null) {
       throw const ServiceFailure('wrong_account');
-    if (![720, 1440, 4320, 10080, 43200].contains(minutes))
+    }
+    if (![720, 1440, 4320, 10080, 43200].contains(minutes)) {
       throw const FormatException('frequency');
+    }
     final slot = 'backup.$key';
     final current = await links.vault.read(slot);
     if (enabled) {
       final pass = password ?? current;
-      if (pass == null || !ProtectedFile.validPassword(pass))
+      if (pass == null || !ProtectedFile.validPassword(pass)) {
         throw const ServiceFailure('backup_password');
+      }
       await links.vault.put(slot, pass);
     }
     try {

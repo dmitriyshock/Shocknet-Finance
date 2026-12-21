@@ -35,15 +35,16 @@ class _ReportPanelState extends State<ReportPanel> {
     if (oldWidget.db != widget.db ||
         oldWidget.revision != widget.revision ||
         oldWidget.window != widget.window ||
-        oldWidget.filter != widget.filter)
+        oldWidget.filter != widget.filter) {
       data = _read();
+    }
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<FinanceReport>(
     future: data,
     builder: (ctx, snap) {
-      if (snap.hasError)
+      if (snap.hasError) {
         return Center(
           child: EmptyNotice(
             Icons.error_outline,
@@ -57,8 +58,10 @@ class _ReportPanelState extends State<ReportPanel> {
             ),
           ),
         );
-      if (!snap.hasData)
+      }
+      if (!snap.hasData) {
         return const Center(child: CircularProgressIndicator());
+      }
       return widget.builder(context, snap.requireData);
     },
   );
@@ -361,7 +364,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
                   final entries = report.entries
                       .where((e) => kind == null || kind == e.kind)
                       .toList();
-                  if (entries.isEmpty)
+                  if (entries.isEmpty) {
                     return ListView(
                       children: [
                         EmptyNotice(
@@ -385,6 +388,7 @@ class _OperationsPanelState extends State<OperationsPanel> {
                         ),
                       ],
                     );
+                  }
                   return ListView.builder(
                     padding: const EdgeInsets.only(bottom: 84),
                     keyboardDismissBehavior:

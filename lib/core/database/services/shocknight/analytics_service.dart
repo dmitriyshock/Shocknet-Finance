@@ -50,8 +50,9 @@ class ReportWindow {
     final end = DateTime(through.year, through.month, through.day + 1);
     if (!start.isBefore(end) ||
         start.year < 1900 ||
-        end.isAfter(DateTime(2101)))
+        end.isAfter(DateTime(2101))) {
       throw const FormatException('range');
+    }
     return ReportWindow._(start, end, WindowUnit.range);
   }
   DateTime get through => DateTime(end.year, end.month, end.day - 1);
@@ -60,12 +61,13 @@ class ReportWindow {
   ReportWindow shift(int n) {
     if (unit == WindowUnit.all) return this;
     final y = start.year, m = start.month, d = start.day;
-    if (unit == WindowUnit.range)
+    if (unit == WindowUnit.range) {
       return ReportWindow._(
         DateTime(y, m, d + n * days),
         DateTime(y, m, d + (n + 1) * days),
         unit,
       );
+    }
     return ReportWindow.forDate(switch (unit) {
       WindowUnit.month => DateTime(y, m + n),
       WindowUnit.year => DateTime(y + n),
@@ -492,8 +494,9 @@ class AnalyticsService {
           (filter.receiptsOnly && receipt == null) ||
           (filter.accounts.isNotEmpty &&
               !filter.accounts.contains(account) &&
-              !filter.accounts.contains(target)))
+              !filter.accounts.contains(target))) {
         continue;
+      }
       final title =
           (r.data['shop'] ??
                   r.data['title'] ??
@@ -524,8 +527,9 @@ class AnalyticsService {
                 p.item.normalized.contains(search) ||
                 normalizeName(categories[p.item.categoryId]?.name ?? '')
                     .contains(search),
-          ))
+          )) {
         continue;
+      }
       int amount = actual;
       if (parts.isEmpty) {
         if (!filter.allows(cat, categories[cat]?.parent)) continue;

@@ -54,7 +54,7 @@ void main() {
         .copySync('${path.path}/input.db');
     final src = sqlite3.open(file.path);
     src.execute(
-      "CREATE TRIGGER unwanted BEFORE INSERT ON currencies BEGIN SELECT 1; END",
+      'CREATE TRIGGER unwanted BEFORE INSERT ON currencies BEGIN SELECT 1; END',
     );
     src.close();
     final service = HistoryService(db);

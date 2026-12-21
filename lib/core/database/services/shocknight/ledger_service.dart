@@ -800,10 +800,12 @@ class LedgerService {
     FinanceDraft? expected,
   }) => db.transaction(() async {
     final before = await draftFor(tx);
-    if (expected != null && jsonEncode(before) != jsonEncode(expected))
+    if (expected != null && jsonEncode(before) != jsonEncode(expected)) {
       throw const FormatException('changed');
-    if (before.payments.isNotEmpty || value.payments.isNotEmpty)
+    }
+    if (before.payments.isNotEmpty || value.payments.isNotEmpty) {
       throw const FormatException('split');
+    }
     final d = (await CategoryMatcher.load(db)).classify(value);
     d.validate(confirmed: true);
     if (d.hasReceipt != before.hasReceipt ||
@@ -812,8 +814,9 @@ class LedgerService {
         ((before.fiscal ||
                 before.source == DraftSource.bank ||
                 before.refundOf != null) &&
-            d.totalMinor != before.totalMinor))
+            d.totalMinor != before.totalMinor)) {
       throw const FormatException('linked');
+    }
     if (d.totalMinor != before.totalMinor) {
       final returns = await db.firstRow(
         'SELECT 1 FROM sf_ledger WHERE refund_of=? LIMIT 1',
@@ -827,8 +830,9 @@ class LedgerService {
       d.date,
       transfer: d.kind == FlowKind.transfer,
     );
-    if (d.kind == FlowKind.transfer)
+    if (d.kind == FlowKind.transfer) {
       await _validateAccount(d.destinationId!, d.date, transfer: true);
+    }
     await db.writeSql(
       db.transactions,
       '''
@@ -862,7 +866,7 @@ class LedgerService {
         d.subscription,
       ],
     );
-    if (d.categoryId != null)
+    if (d.categoryId != null) {
       await CategoryMatcher.remember(
         db,
         'merchant',
@@ -870,6 +874,7 @@ class LedgerService {
         before.categoryId,
         d.categoryId!,
       );
+    }
     if (before.hasReceipt) {
       final id = (await db.firstRow(
         'SELECT receipt_id FROM sf_ledger WHERE tx=?',
@@ -893,7 +898,7 @@ class LedgerService {
         final old = before.items
             .where((item) => item.normalized == line.normalized)
             .firstOrNull;
-        if (old != null && line.categoryId != null)
+        if (old != null && line.categoryId != null) {
           await CategoryMatcher.remember(
             db,
             'item',
@@ -901,6 +906,7 @@ class LedgerService {
             old.categoryId,
             line.categoryId!,
           );
+        }
       }
       if (jsonEncode(before.items) != jsonEncode(d.items) ||
           before.totalMinor != d.totalMinor) {

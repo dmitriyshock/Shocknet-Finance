@@ -57,10 +57,11 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   void refresh() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         details = _load();
       });
+    }
   }
 
   Future<void> _delete(_ReceiptView data) async {
@@ -131,13 +132,14 @@ class _PaymentPageState extends State<PaymentPage> {
     future: details,
     builder: (ctx, snap) {
       final v = snap.data;
-      if (v == null)
+      if (v == null) {
         return PageFrame(
           t.sf.movement,
           body: snap.hasError
               ? Center(child: Text(t.sf.changed))
               : const Center(child: CircularProgressIndicator()),
         );
+      }
       final d = v.draft;
       final cat = v.categories[d.categoryId];
       final split = d.payments.length > 1;
@@ -166,8 +168,9 @@ class _PaymentPageState extends State<PaymentPage> {
               icon: const Icon(Icons.edit_outlined),
               tooltip: t.sf.edit,
               onPressed: () async {
-                if (await enterPayment(context, widget.db, tx: widget.tx))
+                if (await enterPayment(context, widget.db, tx: widget.tx)) {
                   refresh();
+                }
               },
             ),
           IconButton(

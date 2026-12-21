@@ -56,11 +56,12 @@ class _ChatPanelState extends State<ChatPanel> {
       await switchThread(recent.firstOrNull?.id);
       await readProvider();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           notice = t.sf.error;
           loading = false;
         });
+      }
     }
   }
 
@@ -118,11 +119,12 @@ class _ChatPanelState extends State<ChatPanel> {
 
   void finish(ModelRequest req) {
     req.close();
-    if (mounted && active == req)
+    if (mounted && active == req) {
       setState(() {
         active = null;
         live = '';
       });
+    }
   }
 
   void failure(Object error, ModelRequest req, String question) {
@@ -184,8 +186,9 @@ class _ChatPanelState extends State<ChatPanel> {
         a == null ||
         q == null ||
         !a.interpretable ||
-        selected.provider == AiProvider.local)
+        selected.provider == AiProvider.local) {
       return;
+    }
     final prefs = await service.instructions();
     if (!mounted) return;
     final confirmed = await sheet<bool>(
@@ -315,8 +318,9 @@ class _ChatPanelState extends State<ChatPanel> {
           t.sf.delete_thread_hint,
           action: t.sf.remove,
           danger: true,
-        ))
+        )) {
           return;
+        }
         await history.delete(choice.id!);
         if (mounted && choice.id == thread) await switchThread(null);
       } else {

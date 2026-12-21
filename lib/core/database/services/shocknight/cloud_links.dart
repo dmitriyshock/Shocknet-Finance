@@ -45,8 +45,9 @@ class CloudLock {
   }
 
   Future<void> check() async {
-    if (_owner == null || await db.option(key) != _owner)
+    if (_owner == null || await db.option(key) != _owner) {
       throw const ServiceFailure('cancel');
+    }
   }
 }
 
@@ -77,16 +78,18 @@ class CloudLinks {
     bool interactive = false,
   }) async {
     final id = key == null ? null : await email(key);
-    if (key != null && id == null && !interactive)
+    if (key != null && id == null && !interactive) {
       throw const ServiceFailure('reauthorize');
+    }
     final grant = await google.grant(
       service,
       email: id,
       interactive: interactive,
     );
     final session = GoogleSession(google, service, grant);
-    if (key != null && key != session.key)
+    if (key != null && key != session.key) {
       throw const ServiceFailure('wrong_account');
+    }
     return session;
   }
 
@@ -97,8 +100,9 @@ class CloudLinks {
     required bool enabled,
     required int frequency,
   }) async {
-    if (frequency < 15 || frequency > 44640)
+    if (frequency < 15 || frequency > 44640) {
       throw const FormatException('frequency');
+    }
     if (enabled) {
       try {
         await jobs.schedule(key, frequency);
@@ -163,8 +167,9 @@ class CloudLinks {
         'account',
         'backup_password',
         'integrity',
-      }.contains(e.code))
+      }.contains(e.code)) {
         return e.code;
+      }
     }
     if (e is FormatException) return 'format';
     return 'network';

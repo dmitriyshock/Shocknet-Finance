@@ -42,12 +42,13 @@ class _GmailPageState extends State<GmailPage> {
   }
 
   void refresh() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         accounts = _list();
         busy = null;
         progress = null;
       });
+    }
   }
 
   Future<void> check(String key) async {
@@ -64,11 +65,12 @@ class _GmailPageState extends State<GmailPage> {
           if (mounted) setState(() => progress = p);
         },
       );
-      if (mounted)
+      if (mounted) {
         inform(
           context,
           mailResult(result) + (result.more ? '\n${t.sf.keep_importing}' : ''),
         );
+      }
     } catch (e) {
       if (mounted) cloudError(context, e);
     } finally {
@@ -120,8 +122,9 @@ class _GmailPageState extends State<GmailPage> {
       await configure(row);
       return;
     }
-    if (await forgetGoogle(context, links, row.id, revoke: action == 2))
+    if (await forgetGoogle(context, links, row.id, revoke: action == 2)) {
       refresh();
+    }
   }
 
   @override
@@ -138,14 +141,16 @@ class _GmailPageState extends State<GmailPage> {
           : FutureBuilder(
               future: accounts,
               builder: (context, snapshot) {
-                if (snapshot.hasError)
+                if (snapshot.hasError) {
                   return EmptyNotice(
                     Icons.error_outline,
                     t.sf.error,
                     t.sf.permission_needed,
                   );
-                if (!snapshot.hasData)
+                }
+                if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
+                }
                 final rows = snapshot.requireData;
                 return ListView(
                   padding: const EdgeInsets.all(18),

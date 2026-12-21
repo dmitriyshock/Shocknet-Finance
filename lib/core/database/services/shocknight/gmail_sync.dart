@@ -35,8 +35,9 @@ class GmailSync {
     bool automatic = true,
     int minutes = 30,
   }) => CloudLock(db).run(() async {
-    if (minutes < 15 || minutes > 44640)
+    if (minutes < 15 || minutes > 44640) {
       throw const FormatException('frequency');
+    }
     final target = await db.firstRow(
       "SELECT id FROM accounts WHERE id=? AND currencyId='RUB' AND type='money' AND isSaving=0 AND closingDate IS NULL",
       [account],
@@ -177,8 +178,9 @@ class GmailSync {
             if (e.code == 'cancel' ||
                 e.code == 'reauthorize' ||
                 e.status == 403 ||
-                e.status == 429)
+                e.status == 429) {
               rethrow;
+            }
             if (subject.isNotEmpty) await record('network', retryable: true);
             rethrow;
           } on FormatException catch (e) {
@@ -247,8 +249,9 @@ class GmailSync {
           final ids = <String>{};
           if (initial) {
             for (final msg in data['messages'] as List? ?? const []) {
-              if (msg is! MailJson || msg['id'] is! String)
+              if (msg is! MailJson || msg['id'] is! String) {
                 throw const ServiceFailure('bad_response');
+              }
               ids.add(msg['id'] as String);
             }
           } else {
@@ -289,8 +292,9 @@ class GmailSync {
             );
             return counts(false);
           }
-          if (next.isEmpty || next.length > 4096 || next == page)
+          if (next.isEmpty || next.length > 4096 || next == page) {
             throw const ServiceFailure('bad_response');
+          }
           await db.writeSql(
             db.sfSync,
             'UPDATE sf_sync SET next_page=? WHERE id=?',

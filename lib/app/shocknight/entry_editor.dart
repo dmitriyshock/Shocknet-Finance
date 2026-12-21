@@ -143,8 +143,9 @@ Future<bool> enterPayment(
             t.sf.difference_warning(
               amount: MinorUnits.rub(value.discrepancy.abs()),
             ),
-          ))
+          )) {
         return false;
+      }
       await LedgerService(db).updatePayment(tx, value, expected: initial);
       if (context.mounted) inform(context, t.sf.saved);
       return true;
@@ -292,8 +293,9 @@ class _EntryEditorState extends State<EntryEditor> {
           source: DraftSource.manual,
           receipt: widget.receipt,
         );
-    if (widget.receipt && !current.receipt)
+    if (widget.receipt && !current.receipt) {
       current = current.copyWith(receipt: true);
+    }
     title.text = current.merchant;
     amount.text = rawAmount(current.totalMinor > 0 ? current.totalMinor : null);
     note.text = current.notes ?? '';
@@ -522,13 +524,14 @@ class _EntryEditorState extends State<EntryEditor> {
 
   @override
   Widget build(BuildContext context) {
-    if (!loaded)
+    if (!loaded) {
       return Padding(
         padding: const EdgeInsets.all(32),
         child: error == null
             ? const Center(heightFactor: 2, child: CircularProgressIndicator())
             : Text(error!),
       );
+    }
     if (accounts.isEmpty) {
       return EmptyNotice(
         Icons.account_balance_wallet_outlined,
@@ -628,7 +631,7 @@ class _EntryEditorState extends State<EntryEditor> {
                         icon: Icons.storefront_outlined,
                       ),
                       onChanged: (v) {
-                        if (!manualCategory && !transfer)
+                        if (!manualCategory && !transfer) {
                           setState(
                             () => current = current.copyWith(
                               categoryId: matcher.suggest(
@@ -636,6 +639,7 @@ class _EntryEditorState extends State<EntryEditor> {
                               ),
                             ),
                           );
+                        }
                       },
                     ),
                     const SizedBox(height: 8),
