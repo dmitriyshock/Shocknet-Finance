@@ -43,7 +43,18 @@ def find(label, wait=30, exact=False):
     end = time.monotonic() + wait
     while time.monotonic() < end:
         try:
-            for node in tree().iter("node"):
+            nodes = list(tree().iter("node"))
+            # A cold AOSP image can stall its launcher at boot. Only dismiss
+            # this exact launcher dialog. An application ANR must fail the run.
+            if any(text(n) == "Quickstep isn't responding" and
+                   n.get("package") == "android" for n in nodes):
+                action = next((n for n in nodes if text(n) == "Close app" and
+                               n.get("resource-id") == "android:id/aerr_close"), None)
+                if action is not None:
+                    print("Dismissing the emulator launcher dialog", flush=True)
+                    touch(action)
+                    continue
+            for node in nodes:
                 value = text(node)
                 if value == label or (not exact and label in value):
                     return node
@@ -54,7 +65,10 @@ def find(label, wait=30, exact=False):
 
 
 def tap(label, exact=True):
-    node = find(label, exact=exact)
+    touch(find(label, exact=exact))
+
+
+def touch(node):
     left, top, right, bottom = map(int, re.findall(r"\d+", node.attrib["bounds"]))
     assert right > left and bottom > top
     shell("input", "tap", str((left + right) // 2), str((top + bottom) // 2))

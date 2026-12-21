@@ -48,8 +48,13 @@ for attempt in {1..100}; do
 done
 test "$(adb -e shell getprop sys.boot_completed | tr -d '\r')" = 1
 adb -e shell input keyevent 82
-adb -e shell wm size 1080x2340
-adb -e shell wm density 420
+adb -e shell wm size 900x2160
+adb -e shell wm density 350
+for animation in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb -e shell settings put global "$animation" 0
+done
+# Wait for the default home activity to finish its cold boot.
+adb -e shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
 adb -e install "$apk"
 adb -e logcat -c
 if ! python3 tool/emulator_smoke.py; then
