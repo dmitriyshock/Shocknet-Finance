@@ -7,6 +7,7 @@ import 'package:monekin/core/database/services/shocknight/deduplication.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 
 import 'components.dart';
+import 'suggestion_sheet.dart';
 
 Future<FinanceDraft?> editDraft(
   BuildContext context,
@@ -363,6 +364,21 @@ class _EntryEditorState extends State<EntryEditor> {
     _load();
   }
 
+  Future<void> _aiSuggest() async {
+    final updated = await suggestCategories(
+      context,
+      widget.db,
+      current.copyWith(merchant: title.text),
+    );
+    if (updated != null && mounted) {
+      setState(() {
+        current = updated;
+        manualCategory = updated.categoryId != null;
+      });
+      inform(context, t.sf.item_ai_done);
+    }
+  }
+
   Future<void> _pickDate() async {
     final d = await showDatePicker(
       context: context,
@@ -638,6 +654,28 @@ class _EntryEditorState extends State<EntryEditor> {
                             );
                             if (mounted) await _load();
                           },
+                        ),
+                      ),
+                    if (!transfer &&
+                        !widget.existing &&
+                        (items.isEmpty
+                            ? (current.categoryId == null ||
+                                      current.categoryId == '18') &&
+                                  title.text.trim().isNotEmpty
+                            : items.any(
+                                (i) =>
+                                    i.categoryId == null ||
+                                    i.categoryId == '18',
+                              )))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _aiSuggest,
+                          icon: const Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 18,
+                          ),
+                          label: Text(t.sf.item_suggest),
                         ),
                       ),
                     SettingRow(
