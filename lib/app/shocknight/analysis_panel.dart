@@ -19,7 +19,7 @@ class AnalysisPanel extends StatefulWidget {
   });
   final AppDB db;
   final int revision;
-  final void Function(ReportWindow, ReportFilter) onExport;
+  final void Function(ReportWindow, ReportFilter, ReportWindow?) onExport;
   @override
   State<AnalysisPanel> createState() => _AnalysisPanelState();
 }
@@ -364,7 +364,7 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
                 tooltip: t.sf.filters,
               ),
               IconButton(
-                onPressed: () => widget.onExport(window, filter),
+                onPressed: () => widget.onExport(window, filter, comparison),
                 icon: const Icon(Icons.ios_share_rounded),
                 tooltip: t.sf.export,
               ),

@@ -7,6 +7,8 @@ import 'package:monekin/app/layout/indexed_stacks/fade_indexed_stack.dart';
 import 'package:monekin/app/layout/page_context.dart';
 import 'package:monekin/app/layout/page_framework.dart';
 import 'package:monekin/app/layout/widgets/app_bottom_bar.dart';
+import 'package:monekin/app/shocknight/finance_shell.dart';
+import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/app/whats_new/whats_new.service.dart';
 import 'package:monekin/core/presentation/animations/animate_fab.dart';
 import 'package:monekin/core/presentation/responsive/breakpoints.dart';
@@ -28,18 +30,27 @@ class PageSwitcher extends StatefulWidget {
 
 class PageSwitcherState extends State<PageSwitcher> {
   AppMenuDestinationsID? selectedDestination;
-  final allDestinations = getAllDestinations();
+  late final allDestinations = getAllDestinations();
+  final _finance = GlobalKey<FinanceShellState>();
 
   @override
   void initState() {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(WhatsNewService.instance.showSheetIfNewMinorVersion());
+      if (!mounted) return;
+      if (AppUtils.isDesktop) {
+        unawaited(WhatsNewService.instance.showSheetIfNewMinorVersion());
+      }
 
       HomeWidgetService.instance.listenToActions(
         onQuickAdd: () {
-          if (mounted) onNewTransactionButtonPressed(context);
+          if (!mounted) return;
+          if (AppUtils.isDesktop) {
+            onNewTransactionButtonPressed(context);
+          } else {
+            _finance.currentState?.quickAdd();
+          }
         },
       );
     });
@@ -52,6 +63,19 @@ class PageSwitcherState extends State<PageSwitcher> {
   }
 
   void changePage(AppMenuDestinationsID destination) {
+    if (!AppUtils.isDesktop) {
+      switch (destination) {
+        case AppMenuDestinationsID.dashboard:
+          _finance.currentState?.select(0);
+        case AppMenuDestinationsID.transactions:
+          _finance.currentState?.select(1);
+        case AppMenuDestinationsID.stats:
+          _finance.currentState?.select(3);
+        default:
+          break;
+      }
+      return;
+    }
     navigationSidebarKey.currentState?.setSelectedDestination(destination);
 
     if (selectedDestination == destination) {
@@ -75,6 +99,10 @@ class PageSwitcherState extends State<PageSwitcher> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AppUtils.isDesktop) {
+      selectedDestination = AppMenuDestinationsID.dashboard;
+      return FinanceShell(AppDB.instance, key: _finance);
+    }
     final menuItems = getDestinations(context);
     selectedDestination ??= menuItems.first.id;
 
@@ -122,9 +150,8 @@ class PageSwitcherState extends State<PageSwitcher> {
               }
 
               return NewTransactionButton(
-                isExtended: BreakPoint.of(
-                  context,
-                ).isLargerThan(BreakpointID.md),
+                isExtended: BreakPoint.of(context)
+                    .isLargerThan(BreakpointID.md),
               );
             },
           ),

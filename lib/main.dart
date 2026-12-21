@@ -61,7 +61,7 @@ void main() async {
   AutoBackupService.instance.start();
 
   // Set plural resolver for Turkish
-  LocaleSettings.setPluralResolver(
+  await LocaleSettings.setPluralResolver(
     language: 'tr',
     cardinalResolver:
         (
@@ -304,7 +304,7 @@ class MaterialAppContainer extends StatelessWidget {
                   color: getWindowBackgroundColor(context),
                   child: Row(
                     children: [
-                      if (introSeen)
+                      if (introSeen && AppUtils.isDesktop)
                         AppNavigationSidebar(key: navigationSidebarKey),
                       Expanded(
                         child: Builder(
