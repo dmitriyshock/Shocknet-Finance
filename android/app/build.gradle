@@ -74,6 +74,9 @@ flutter {
 dependencies {
     implementation 'com.google.android.gms:play-services-auth:21.6.0'
     implementation 'androidx.work:work-runtime-ktx:2.11.2'
+    // Operation.result is part of the compile-time API. Some debug plugin
+    // configurations otherwise select the empty listenablefuture artifact.
+    implementation 'com.google.guava:guava:33.5.0-android'
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0'
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
