@@ -57,7 +57,10 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   void refresh() {
-    if (mounted) setState(() => details = _load());
+    if (mounted)
+      setState(() {
+        details = _load();
+      });
   }
 
   Future<void> _delete(_ReceiptView data) async {

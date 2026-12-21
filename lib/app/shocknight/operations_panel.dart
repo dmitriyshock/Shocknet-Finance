@@ -50,7 +50,9 @@ class _ReportPanelState extends State<ReportPanel> {
             t.sf.attention,
             t.sf.error,
             action: OutlinedButton(
-              onPressed: () => setState(() => data = _read()),
+              onPressed: () => setState(() {
+                data = _read();
+              }),
               child: Text(t.sf.retry),
             ),
           ),

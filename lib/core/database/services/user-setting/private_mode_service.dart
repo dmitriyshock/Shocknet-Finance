@@ -4,12 +4,10 @@ import 'package:monekin/core/database/services/user-setting/user_setting_service
 import 'package:rxdart/rxdart.dart';
 
 class PrivateModeService {
-  final UserSettingService userSettingsService;
+  UserSettingService get userSettingsService => UserSettingService.instance;
 
-  PrivateModeService._(this.userSettingsService);
-  static final PrivateModeService instance = PrivateModeService._(
-    UserSettingService.instance,
-  );
+  PrivateModeService._();
+  static final PrivateModeService instance = PrivateModeService._();
 
   final _privateModeController = BehaviorSubject<bool>();
   Stream<bool> get privateModeStream => _privateModeController.stream;
