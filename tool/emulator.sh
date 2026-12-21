@@ -9,9 +9,22 @@ if [[ ! -w /dev/kvm ]]; then
 fi
 sdk=${ANDROID_HOME:?}
 export PATH="$sdk/emulator:$sdk/platform-tools:$sdk/cmdline-tools/latest/bin:$PATH"
+# Use explicit paths because avdmanager and the emulator may have different
+# defaults for the Android user home on recent Linux SDK combinations.
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 img='system-images;android-35;default;x86_64'
 sdkmanager 'emulator' 'platform-tools' 'build-tools;35.0.0' "$img"
-echo no | avdmanager create avd --name phone --package "$img" --device pixel_6 --force
+avdmanager create avd --name phone --package "$img" --device pixel_6 --force \
+  --path "$ANDROID_AVD_HOME/phone.avd" <<< no
+test -s "$ANDROID_AVD_HOME/phone.avd/config.ini"
+# The .ini is the emulator's index record. Some avdmanager versions create it
+# outside ANDROID_AVD_HOME even when --path is explicit.
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' \
+  "$ANDROID_AVD_HOME/phone.avd" > "$ANDROID_AVD_HOME/phone.ini"
+emulator -list-avds | grep -Fx phone
 # This temporary key exists only on the emulator runner. Never release its APK.
 work=$(mktemp -d "$RUNNER_TEMP/emulator.XXXXXX")
 trap 'adb -e emu kill || true; rm -rf -- "$work"' EXIT
@@ -25,7 +38,7 @@ else
   "$sdk/build-tools/35.0.0/apksigner" sign --ks "$work/test.jks" --ks-pass pass:android --out "$apk" unsigned/app-release.apk
 fi
 adb start-server
-emulator -avd phone -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect \
+emulator -avd phone -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader \
   -no-metrics -memory 3072 -cores 2 -camera-back none -camera-front none > "$work/emulator.log" 2>&1 &
 emu=$!
 for attempt in {1..100}; do
