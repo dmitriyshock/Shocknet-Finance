@@ -1,8 +1,10 @@
-import 'package:drift/drift.dart';
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/models/imports/draft.dart';
 
+import 'payment_allocations.dart';
 import 'queries.dart';
+
+export 'payment_allocations.dart' show ProjectedItem;
 
 enum WindowUnit { day, week, month, year, range, all }
 
@@ -121,7 +123,6 @@ typedef ProductPoint = ({
   int? lastPrice,
   int? firstPrice,
 });
-typedef ProjectedItem = ({SfItem item, int amount});
 typedef Movement = ({
   String id,
   String accountId,
@@ -433,52 +434,12 @@ class AnalyticsService {
         for (final key in ['receipt_id', 'original_receipt'])
           if (r.data[key] != null) r.read<String>(key),
     };
-    final details = <String, List<SfItem>>{};
-    final projected = <String, List<ProjectedItem>>{};
-    final allIds = receiptIds.toList();
-    for (var i = 0; i < allIds.length; i += 400) {
-      final ids = allIds.skip(i).take(400).toList();
-      final marks = List.filled(ids.length, '?').join(',');
-      final itemRows = await db.rows(
-        'SELECT * FROM sf_items WHERE receipt_id IN ($marks) ORDER BY rowid',
-        ids,
-      );
-      for (final row in itemRows) {
-        final item = db.sfItems.map(row.data);
-        (details[item.receiptId] ??= []).add(item);
-      }
-      final pay = await db.rows('''
-        SELECT l.receipt_id,t.id,abs(t.valueMinor) AS amount FROM sf_ledger l
-        JOIN transactions t ON t.id=l.tx WHERE l.receipt_id IN ($marks)
-        ORDER BY l.receipt_id,t.rowid
-      ''', ids);
-      final groups = <String, List<QueryRow>>{};
-      for (final r in pay) {
-        (groups[r.read<String>('receipt_id')] ??= []).add(r);
-      }
-      for (final group in groups.entries) {
-        final items = details[group.key] ?? [];
-        if (items.isEmpty) continue;
-        final payments = group.value;
-        final sum = MinorUnits.sum(payments.map((p) => p.read<int>('amount')));
-        final left = MinorUnits.allocate(
-          sum,
-          items.map((e) => e.totalMinor).toList(),
-        );
-        // Per-payment rounding is derived from the remaining bucket. Each
-        // marginal total (receipt, payment and line) stays exact.
-        for (final p in payments) {
-          final amounts = MinorUnits.allocate(p.read<int>('amount'), left);
-          projected[p.read<String>('id')] = [
-            for (final (index, item) in items.indexed)
-              if (amounts[index] > 0) (item: item, amount: amounts[index]),
-          ];
-          for (var j = 0; j < left.length; j++) {
-            left[j] -= amounts[j];
-          }
-        }
-      }
-    }
+    final allocation = PaymentAllocations(db);
+    await allocation.load(receiptIds, {
+      for (final row in raw)
+        if (row.data['refund_of'] != null) row.read<String>('refund_of'),
+    });
+    final projected = allocation.byTransaction;
     final entries = <Movement>[];
     final search = normalizeName(filter.query);
     for (final r in raw) {
@@ -512,18 +473,6 @@ class AnalyticsService {
               as String;
       final notes = r.readNullable<String>('notes');
       var parts = projected[id] ?? <ProjectedItem>[];
-      if (kind == FlowKind.refund && parts.isEmpty) {
-        final prior = details[r.data['original_receipt']] ?? [];
-        if (prior.isNotEmpty) {
-          final values = MinorUnits.allocate(
-            actual.abs(),
-            prior.map((i) => i.totalMinor).toList(),
-          );
-          parts = [
-            for (final (i, p) in prior.indexed) (item: p, amount: values[i]),
-          ];
-        }
-      }
       if (search.isNotEmpty &&
           !normalizeName(
             '$title ${notes ?? ''} ${categories[cat]?.name ?? ''} ${r.data['account']}',

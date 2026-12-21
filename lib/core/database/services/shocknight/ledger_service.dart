@@ -201,13 +201,15 @@ class LedgerService {
       await _validateAccount(d.destinationId!, d.date, transfer: true);
     }
     if (d.refundOf != null) {
-      if (d.kind != FlowKind.refund) throw const FormatException('refund');
+      if (d.kind != FlowKind.refund || d.payments.length > 1) {
+        throw const FormatException('refund');
+      }
       final sale = await db.firstRow(
         '''
         SELECT t.valueMinor,t.categoryID,
           (SELECT COALESCE(SUM(t2.valueMinor),0) FROM sf_ledger l JOIN transactions t2 ON t2.id=l.tx WHERE l.refund_of=t.id) AS returned
         FROM transactions t JOIN accounts a ON t.accountID=a.id
-        WHERE t.id=? AND t.type='E' AND t.valueMinor<0 AND a.currencyId='RUB'
+        WHERE t.id=? AND t.type='E' AND t.valueMinor<0 AND t.valueScale=100 AND a.currencyId='RUB' AND (t.status IS NULL OR t.status NOT IN ('P','V'))
       ''',
         [d.refundOf],
       );

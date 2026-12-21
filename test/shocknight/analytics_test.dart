@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/database/services/shocknight/analytics_service.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
+import 'package:monekin/core/database/services/shocknight/payment_allocations.dart';
 import 'package:monekin/core/database/services/shocknight/queries.dart';
 import 'package:monekin/core/models/imports/draft.dart';
 
@@ -185,6 +186,95 @@ void main() {
       expect(report.products.first.count, 1);
     },
   );
+  test('two returns of one kopeck reverse different lines even across month boundaries', () async {
+    final sale = await ledger.save(
+      purchase.copyWith(
+        payments: [],
+        totalMinor: 2,
+        items: const [
+          LineItem(name: 'Кофе', totalMinor: 1, categoryId: '2_8'),
+          LineItem(name: 'Молоко', totalMinor: 1, categoryId: '2_5'),
+        ],
+      ),
+    );
+    final credit = income.copyWith(
+      kind: FlowKind.refund,
+      refundOf: sale.tx,
+      totalMinor: 1,
+      merchant: 'Лента',
+      date: DateTime(2026, 1, 29),
+    );
+    await ledger.save(credit);
+    final afterFirst = await PaymentAllocations.refundable(db, sale.tx!);
+    expect(afterFirst.single.available, 1);
+    expect(afterFirst.single.lines.single.item.name, 'Молоко');
+    final february = DateTime(2026, 2, 1);
+    await ledger.save(credit.copyWith(date: february));
+    expect(await PaymentAllocations.refundable(db, sale.tx!), isEmpty);
+    final feb = await stats.report(ReportWindow.forDate(february));
+    expect(feb.expense, -1);
+    expect(feb.products.single.label, 'Молоко');
+    expect(feb.categoryTotals.single.minor, -1);
+    final all = await stats.report(ReportWindow.forDate(date, WindowUnit.year));
+    expect(all.expense, 0);
+    expect(all.categoryTotals.map((c) => c.minor), [0, 0]);
+    expect(all.products.map((p) => p.minor), [0, 0]);
+    expect(await db.select(db.sfReceipts).get(), hasLength(1));
+  });
+  test('split returns follow each original payment and deduct previously returned goods', () async {
+    final sale = await ledger.save(purchase);
+    final options = await PaymentAllocations.refundable(db, sale.tx!);
+    expect(options.map((e) => e.available), [150001, 100000]);
+    final card = options.first, cash = options.last;
+    final soap = card.lines.firstWhere((e) => e.item.name == 'Мыло');
+    final credit = income.copyWith(
+      kind: FlowKind.refund,
+      refundOf: card.tx,
+      merchant: 'Лента',
+      date: DateTime(2026, 1, 6),
+      totalMinor: soap.amount,
+      accountId: card.accountId,
+    );
+    await ledger.save(
+      credit.copyWith(
+        receipt: true,
+        items: [
+          LineItem(
+            name: soap.item.name,
+            totalMinor: soap.amount,
+            categoryId: soap.item.categoryId,
+          ),
+        ],
+      ),
+    );
+    final after = await PaymentAllocations.refundable(db, cash.tx);
+    expect(after.first.lines.single.item.name, 'Креветки');
+    expect(after.last.available, 100000);
+    expect(after.first.available, 150001 - soap.amount);
+    await ledger.save(
+      credit.copyWith(
+        totalMinor: after.first.available,
+        date: DateTime(2026, 1, 7),
+      ),
+    );
+    final rest = await PaymentAllocations.refundable(db, sale.tx!);
+    expect(rest.single.tx, cash.tx);
+    await ledger.save(
+      credit.copyWith(
+        totalMinor: cash.available,
+        accountId: cash.accountId,
+        refundOf: cash.tx,
+        date: DateTime(2026, 1, 8),
+      ),
+    );
+    final report = await stats.report(period, now: asOf);
+    expect(report.balance, 0);
+    expect(report.expense, 0);
+    expect(report.purchases, 1);
+    expect(report.products.map((p) => p.minor), [0, 0]);
+    expect(report.categoryTotals.map((c) => c.minor), [0, 0]);
+    expect(await PaymentAllocations.refundable(db, sale.tx!), isEmpty);
+  });
   test(
     'one-off purchases and subscriptions are independently filtered',
     () async {
