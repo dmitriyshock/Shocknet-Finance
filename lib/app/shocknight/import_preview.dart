@@ -67,13 +67,14 @@ class _ImportPreviewState extends State<ImportPreview> {
   late final drafts = widget.drafts.toList();
   late final selected = <int>{
     for (final (i, d) in drafts.indexed)
-      if (valid(d)) i,
+      if (valid(d) && !(d.source == DraftSource.bank && d.needsReview)) i,
   };
   Map<String, CategoryInfo> categories = {};
   Map<String, String> accounts = {};
   bool saving = false;
   bool valid(FinanceDraft d) {
     try {
+      if (d.kind == FlowKind.transfer && d.accountId == null) return false;
       d.validate(confirmed: true);
       return true;
     } on FormatException {

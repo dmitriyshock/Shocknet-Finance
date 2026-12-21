@@ -328,7 +328,9 @@ class _EntryEditorState extends State<EntryEditor> {
         current = current.copyWith(
           accountId: accounts.containsKey(current.accountId)
               ? current.accountId
-              : accounts.keys.firstOrNull,
+              : accounts.keys
+                    .where((id) => id != current.destinationId)
+                    .firstOrNull,
           categoryId: current.categoryId ?? matcher.suggest(current),
         );
         loaded = true;
