@@ -9,7 +9,7 @@ esac
 flutter config --no-analytics
 flutter pub get --enforce-lockfile
 dart pub get --directory app-marketplaces/play-store --enforce-lockfile
-dart run slang
+# build_runner also runs slang_build_runner to generate translation resources.
 dart run build_runner build
 
 # Generated Dart files and unmodified upstream code use a different formatter baseline.

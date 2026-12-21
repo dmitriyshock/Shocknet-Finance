@@ -5,7 +5,6 @@
 ```sh
 flutter pub get
 dart pub get --directory app-marketplaces/play-store
-dart run slang
 dart run build_runner build
 flutter analyze --no-fatal-infos
 flutter test
