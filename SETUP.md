@@ -34,3 +34,32 @@ git merge --no-commit --no-ff upstream/main
 ## Google
 
 [Настройка Gmail, Drive, OAuth и сертификатов](docs/GOOGLE.md)
+
+## Проверки и публикация Android
+
+В [Actions → Android](https://github.com/dmitriyshock/Shocknet-Finance/actions/workflows/android.yml) доступна кнопка **Run workflow**. Ветка и запрос на слияние запускают тот же процесс. Команда `tool/ci_android.sh check` воспроизводит подготовку, генерацию, проверку форматирования нового модуля, анализ всего проекта и тесты. В обычной сборке получается артефакт **debug-arm64** с отдельным идентификатором `com.shocknight.finance.debug`. Подпись отладочного APK временная. Для ежедневного использования устанавливайте только релизы из [Releases](https://github.com/dmitriyshock/Shocknet-Finance/releases).
+
+Для проекта выпущен ключ RSA 3072. Его закрытая часть и пароль хранятся вне репозитория. Сохраните их на двух защищённых носителях. Отпечаток SHA-256 сертификата релизов
+
+```text
+1C:FB:98:F4:51:61:E9:75:3C:67:C7:19:B0:1C:50:C3:8E:D2:EE:57:63:36:3A:C5:F6:86:9D:D0:FE:E8:95:67
+```
+
+Владелец репозитория может задать два значения в **Settings → Secrets and variables → Actions → New repository secret**. Файл JKS в стандартной кодировке base64 без переносов хранится в `ANDROID_KEYSTORE_BASE64`, общий пароль ключа и хранилища в `ANDROID_KEYSTORE_PASSWORD`. Имя ключа внутри хранилища — `shocknight`. Отправить их через GitHub CLI можно на доверенном компьютере с доступом к настройкам Actions. Команды читают файлы без вывода значений на экран.
+
+```sh
+repo=dmitriyshock/Shocknet-Finance
+base64 < /secure/shocknight-release.jks | tr -d '\n' | gh secret set ANDROID_KEYSTORE_BASE64 -R "$repo"
+tr -d '\r\n' < /secure/jks-password.txt | gh secret set ANDROID_KEYSTORE_PASSWORD -R "$repo"
+```
+
+В новой версии увеличьте обе части `version` в pubspec.yaml и опишите изменения первым разделом в CHANGELOG.md. Публикуйте тег вида `v1.0.1` только после проверки кода в main. Ключ доступен исключительно шагу подписи по тегу. Рекомендуется ограничить создание и изменение тегов `v*` владельцем репозитория. До подключения обоих секретов Actions не публикует установочные пакеты. Подмена ключа, версии, имени пакета или подписи останавливает публикацию.
+
+При локальной сборке нужен игнорируемый файл `android/keys/key.properties`. Поле `storeFile` задаёт абсолютный путь к тому же JKS. Поля `storePassword` и `keyPassword` содержат его пароль, поле `keyAlias` содержит `shocknight`. Дайте доступ на чтение только владельцу. Никогда не загружайте этот файл, исходный JKS или пароль в Issues, Releases, артефакты и коммиты.
+
+```sh
+flutter build apk --release
+tool/check_apk.sh build/app/outputs/flutter-apk/app-release.apk
+```
+
+Для установки поверх предыдущего выпуска требуются тот же идентификатор приложения, тот же сертификат и увеличенный versionCode. При ошибке подписи сохраните зашифрованную резервную копию перед любыми действиями с установкой.

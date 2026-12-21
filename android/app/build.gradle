@@ -52,7 +52,11 @@ android {
             versionNameSuffix "-debug"
         }
         release {
-            signingConfig = signingConfigs.release
+            if (System.getenv('SHOCKNET_UNSIGNED') == '1') {
+                signingConfig = null
+            } else {
+                signingConfig = signingConfigs.release
+            }
         }
     }
 }
