@@ -282,19 +282,45 @@ class HistoryService {
     final incorrect = await db.firstRow('''
       SELECT l.tx FROM sf_ledger l JOIN transactions t ON t.id=l.tx
       JOIN accounts a ON a.id=t.accountID
-      WHERE a.currencyId!='RUB' OR t.valueScale!=100 OR
+      LEFT JOIN accounts dest ON dest.id=t.receivingAccountID
+      WHERE a.currencyId!='RUB' OR a.type!='money' OR t.valueScale!=100 OR
+        t.intervalPeriod IS NOT NULL OR
         (l.kind='income' AND (t.type!='I' OR t.valueMinor<=0)) OR
         (l.kind='expense' AND (t.type!='E' OR t.valueMinor>=0)) OR
         (l.kind='refund' AND (t.type!='E' OR t.valueMinor<=0)) OR
-        (l.kind='transfer' AND (t.type!='T' OR t.valueMinor<=0))
+        (l.refund_of IS NOT NULL AND l.kind!='refund') OR
+        (l.kind='transfer' AND (t.type!='T' OR t.valueMinor<=0 OR
+          dest.currencyId IS NOT 'RUB' OR t.valueInDestinyScale!=100 OR
+          t.valueInDestinyMinor IS NOT t.valueMinor OR l.receipt_id IS NOT NULL))
       LIMIT 1
     ''');
+    // Count each payment once. Joining items in the same aggregation would
+    // multiply a split payment by the number of goods.
     final unbalanced = await db.firstRow('''
-      SELECT r.id FROM sf_receipts r JOIN sf_ledger l ON l.receipt_id=r.id
-      JOIN transactions t ON l.tx=t.id
-      GROUP BY r.id HAVING SUM(abs(t.valueMinor)) != r.total_minor LIMIT 1
+      SELECT r.id FROM sf_receipts r LEFT JOIN sf_ledger l ON l.receipt_id=r.id
+      LEFT JOIN transactions t ON l.tx=t.id
+      GROUP BY r.id HAVING r.currency!='RUB' OR COUNT(t.id)=0 OR
+        COUNT(t.id)!=COUNT(DISTINCT t.accountID) OR
+        SUM(abs(t.valueMinor)) != r.total_minor OR
+        MIN(l.kind)!=MAX(l.kind) OR (MIN(l.kind)='refund')!=r.refund LIMIT 1
     ''');
-    if (incorrect != null || unbalanced != null) {
+    final basket = await db.firstRow('''
+      SELECT r.id FROM sf_receipts r JOIN sf_items i ON i.receipt_id=r.id
+      GROUP BY r.id HAVING SUM(i.allocated_minor)!=r.total_minor OR
+        SUM(i.total_minor)<=0 OR COUNT(*)>1000 LIMIT 1
+    ''');
+    final overpaid = await db.firstRow('''
+      SELECT l.refund_of FROM sf_ledger l JOIN transactions t ON t.id=l.tx
+      JOIN transactions sale ON sale.id=l.refund_of
+      JOIN accounts a ON a.id=sale.accountID
+      GROUP BY l.refund_of HAVING a.currencyId!='RUB' OR sale.type!='E' OR
+        sale.valueScale!=100 OR sale.valueMinor>=0 OR
+        SUM(t.valueMinor)>-sale.valueMinor LIMIT 1
+    ''');
+    if (incorrect != null ||
+        unbalanced != null ||
+        basket != null ||
+        overpaid != null) {
       throw const FormatException('integrity');
     }
   }

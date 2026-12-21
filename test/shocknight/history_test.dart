@@ -108,6 +108,14 @@ void main() {
       (tables) => tables['transactions']!.first['accountID'] = 'missing',
       (tables) => tables['sf_receipts']!.first['total_minor'] = 10000,
       (tables) => tables['transactions']!.first['valueMinor'] = '0.01',
+      (tables) => tables['sf_items']!.first['allocated_minor'] = 149999,
+      (tables) => tables['sf_items']!.first['total_minor'] = 0,
+      (tables) => tables['sf_ledger']!.clear(),
+      (tables) => tables['sf_receipts']!.first['refund'] = 1,
+      (tables) => tables['sf_ledger']!.first['refund_of'] =
+          tables['transactions']!.first['id'],
+      (tables) => tables['transactions']!.first['accountID'] =
+          tables['transactions']!.last['accountID'],
       (tables) => tables['categories']!.first['parentCategoryID'] =
           tables['categories']!.first['id'],
       (tables) => tables['userSettings'] = [],
