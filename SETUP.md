@@ -5,6 +5,7 @@
 ```sh
 flutter pub get
 dart pub get --directory app-marketplaces/play-store
+dart run slang
 dart run build_runner build
 flutter analyze --no-fatal-infos
 flutter test
@@ -13,7 +14,7 @@ flutter build apk --debug
 
 ## Обновление из оригинала
 
-После клонирования своего форка один раз добавьте источник обновлений. Если remote upstream уже существует, начните с fetch.
+После клонирования репозитория один раз добавьте источник обновлений. Если remote upstream уже существует, начните с fetch.
 
 ```sh
 git remote add upstream https://github.com/enrique-lozano/Monekin.git
