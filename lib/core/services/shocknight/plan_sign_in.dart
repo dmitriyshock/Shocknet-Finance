@@ -154,6 +154,12 @@ class PlanSignIn {
   final http.Client _client;
   final _pending = <String, Future<PlanSession>>{};
   bool _authorizing = false;
+  Completer<Uri>? _browserWait;
+  void cancelSignIn() {
+    final pending = _browserWait;
+    if (pending != null && !pending.isCompleted) pending.complete(Uri());
+  }
+
   static const _accounts = 'openai.accounts', _selected = 'openai.selected';
 
   Future<String> hostId() async {
@@ -229,7 +235,7 @@ class PlanSignIn {
         previous: previous,
         consent: consent,
       );
-      final callback = Completer<Uri>();
+      final callback = _browserWait = Completer<Uri>();
       final listener = server.listen(
         (request) async {
           final response = request.response;
@@ -284,11 +290,14 @@ class PlanSignIn {
           throw const ServiceFailure('browser');
         }
         final url = await callback.future.timeout(timeout);
+        _browserWait = null;
+        if (!url.hasScheme) throw const ServiceFailure('cancel');
         return await exchange(attempt, url);
       } finally {
         await listener.cancel();
       }
     } finally {
+      _browserWait = null;
       _authorizing = false;
       await server?.close(force: true);
     }
