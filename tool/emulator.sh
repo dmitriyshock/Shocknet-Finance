@@ -55,9 +55,13 @@ for animation in window_animation_scale transition_animation_scale animator_dura
 done
 # Wait for the default home activity to finish its cold boot.
 adb -e shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
-adb -e install "$apk"
+first="$apk"
+if [[ "${1:-}" = signed && -d previous ]]; then
+  first=$(find previous -name '*.apk' -print -quit)
+fi
+adb -e install "$first"
 adb -e logcat -c
-if ! python3 tool/emulator_smoke.py; then
+if ! python3 tool/emulator_smoke.py "$apk"; then
   adb -e logcat -d -v brief AndroidRuntime:E flutter:E linker:E '*:S' | tail -70
   exit 1
 fi

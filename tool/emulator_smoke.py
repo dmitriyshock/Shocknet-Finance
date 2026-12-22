@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shlex
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -144,6 +145,22 @@ def check_lock():
     print("Android Keystore PIN survived process death, rejected incorrect input and unlocked", flush=True)
 
 
+def check_update(apk):
+    # Package Manager must preserve both the encrypted credential and the DB.
+    result = adb("install", "-r", apk, timeout=100)
+    assert "Success" in result, "The package manager refused an in-place install"
+    shell("am", "start", "-W", "-n", MAIN)
+    find("Введите PIN-код", wait=60)
+    enter_synthetic_pin("594036")
+    find("Бытовая химия", wait=60)
+    tap("Операции")
+    find("Лента")
+    labels = [text(node) for node in tree().iter("node")]
+    assert sum("Лента" in label for label in labels) == 1, "Original payment is missing or duplicated"
+    assert "2500₽" in re.sub(r"\s", "", " ".join(labels)), "Original purchase amount changed"
+    print("In-place installation kept the PIN, amount and one operation", flush=True)
+
+
 def check():
     if shell("getprop", "ro.kernel.qemu") != "1":
         raise RuntimeError("Only a clean Android emulator is supported")
@@ -193,6 +210,8 @@ def check():
     print("Five destinations opened offline", flush=True)
     check_local_chat()
     check_lock()
+    if len(sys.argv) > 1:
+        check_update(sys.argv[1])
 
 
 if __name__ == "__main__":
