@@ -191,7 +191,12 @@ class GmailSync {
             }
             final draft = await gmail.receipt(id, envelope, account);
             await lease.check();
-            final result = await ledger.save(draft, reviewId: retry);
+            final result = await ledger.save(
+              filter.mayPost(envelope)
+                  ? draft
+                  : draft.copyWith(needsReview: true),
+              reviewId: retry,
+            );
             switch (result.state) {
               case ImportState.imported:
               case ImportState.linked:

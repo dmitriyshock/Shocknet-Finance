@@ -300,6 +300,57 @@ void main() {
     },
   );
 
+  test('DMARC alone cannot authorize an unknown receipt sender', () async {
+    response = (uri) {
+      if (uri.queryParameters['format'] == 'metadata')
+        return metadata('1', sender: 'orders@unknown.example');
+      return fallback(uri);
+    };
+    final result = await sync.refresh(await configure());
+    expect(result.review, 1);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    final sender = MailEnvelope(
+      metadata('1', sender: 'orders@unknown.example'),
+    );
+    expect(sender.authentic, isTrue);
+    expect(MailFilter().mayPost(sender), isFalse);
+    expect(
+      MailFilter(senders: ['orders@unknown.example']).mayPost(sender),
+      isTrue,
+    );
+    expect(
+      MailFilter(
+        senders: ['orders@unknown.example'],
+      ).mayPost(MailEnvelope(metadata('1', sender: 'other@unknown.example'))),
+      isFalse,
+    );
+    expect(
+      MailFilter().mayPost(
+        MailEnvelope(metadata('1', sender: 'orders@evil-ofd.ru')),
+      ),
+      isFalse,
+    );
+    expect(
+      MailFilter().mayPost(
+        MailEnvelope(metadata('1', sender: 'orders@tickets.ofd.ru')),
+      ),
+      isTrue,
+    );
+    expect(
+      MailFilter().mayPost(
+        MailEnvelope(
+          metadata('1', sender: 'orders@tickets.ofd.ru', valid: false),
+        ),
+      ),
+      isFalse,
+    );
+    final malformed = metadata('1');
+    malformed['payload']['headers'].add({
+      'name': 'From',
+      'value': '<bad@example.test>',
+    });
+    expect(MailFilter().mayPost(MailEnvelope(malformed)), isFalse);
+  });
   test('Untrusted sender, malformed content and unrecognized MIME enter review, no debit', () async {
     response = (u) {
       final id = u.pathSegments.last;

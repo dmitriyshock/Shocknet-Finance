@@ -72,6 +72,33 @@ class MailFilter {
     ].join(' ');
   }
 
+  static bool _matchesSender(String sender, String pattern) {
+    final domain = sender.split('@').last;
+    return pattern.contains('@')
+        ? sender == pattern
+        : domain == pattern || domain.endsWith('.$pattern');
+  }
+
+  /// DMARC verifies the sender's domain, not the relationship between that
+  /// sender and the user. An arbitrary authenticated domain cannot debit an
+  /// account by putting fiscal-looking fields in a receipt-themed message.
+  bool mayPost(MailEnvelope m) {
+    if (!m.authentic) return false;
+    final sender = m.sender;
+    final trusted = senders.isNotEmpty
+        ? senders
+        : const [
+            ...known,
+            'lenta.com',
+            '5ka.ru',
+            'magnit.ru',
+            'perekrestok.ru',
+            'ozon.ru',
+            'market.yandex.ru',
+          ];
+    return trusted.any((pattern) => _matchesSender(sender, pattern));
+  }
+
   bool accepts(MailEnvelope m, {bool searchHit = false}) {
     if (m.labels.any(const {'SENT', 'DRAFT', 'SPAM', 'TRASH'}.contains)) {
       return false;
@@ -79,10 +106,7 @@ class MailFilter {
     if (since != null && m.received.isBefore(since!)) return false;
     if (until != null && !m.received.isBefore(until!)) return false;
     final sender = m.sender;
-    final domain = sender.split('@').last;
-    bool matches(String pattern) => pattern.contains('@')
-        ? sender == pattern
-        : domain == pattern || domain.endsWith('.$pattern');
+    bool matches(String pattern) => _matchesSender(sender, pattern);
     if (senders.isNotEmpty) return senders.any(matches);
     return known.any(matches) ||
         RegExp(
@@ -102,6 +126,7 @@ class MailEnvelope {
         if (h is Map && h['name'] is String && h['value'] is String) {
           final name = (h['name'] as String).toLowerCase();
           final value = h['value'] as String;
+          if (name == 'from') _fromCount++;
           if (value.length <= 8192) {
             _headers.putIfAbsent(name, () => cleanText(value));
           }
@@ -110,6 +135,7 @@ class MailEnvelope {
     }
   }
   final Map<String, String> _headers = {};
+  int _fromCount = 0;
   final MailJson data;
   List<String> get labels =>
       (data['labelIds'] as List? ?? const []).whereType<String>().toList();
@@ -136,7 +162,11 @@ class MailEnvelope {
   bool get authentic {
     final auth = (_headers['authentication-results'] ?? '').toLowerCase();
     final domain = sender.split('@').last;
-    if (domain.isEmpty || !auth.startsWith('mx.google.com;')) return false;
+    if (_fromCount != 1 ||
+        domain.isEmpty ||
+        !auth.startsWith('mx.google.com;')) {
+      return false;
+    }
     final dmarc = RegExp(
       r'(?:^|[;\s])dmarc=pass\b[^;]*\bheader\.from=([a-z0-9.-]+)',
     ).firstMatch(auth)?[1];
