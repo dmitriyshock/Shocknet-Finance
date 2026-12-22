@@ -87,6 +87,63 @@ def share(payload):
     tap("Сохранить")
 
 
+
+def tap_scrolled(label):
+    for _ in range(5):
+        for node in tree().iter("node"):
+            if text(node) != label:
+                continue
+            left, top, right, bottom = map(int, re.findall(r"\d+", node.attrib["bounds"]))
+            if bottom - top >= 46 and 190 < top < 1930 and right > left:
+                touch(node)
+                return
+        shell("input", "swipe", "420", "1700", "420", "700", "450")
+    raise AssertionError(f"Cannot reach {label!r}")
+
+
+def check_local_chat():
+    tap("Куда уходят деньги?")
+    tap("Отправить")
+    find("Бытовая химия")
+    answer = re.sub(r"\s", "", " ".join(text(node) for node in tree().iter("node")))
+    for expected in ("2500₽", "2000₽", "500₽"):
+        assert expected in answer, "Unexpected offline amount " + expected
+    screen("07-local-report")
+    print("Local answer reconciles to the itemized basket", flush=True)
+
+
+def enter_synthetic_pin(code):
+    # A disposable test value is used only on this newly created AOSP image.
+    find("0 / 6")
+    keys = {text(n): n for n in tree().iter("node")
+            if text(n).isdigit() and len(text(n)) == 1}
+    assert len(keys) == 10, "PIN pad must be accessible"
+    for digit in code:
+        touch(keys[digit])
+
+
+def check_lock():
+    tap("Главная")
+    tap("Настройки")
+    find("Счета")
+    tap_scrolled("Безопасность")
+    tap("Задать PIN-код", exact=False)
+    enter_synthetic_pin("594036")
+    find("Повторите PIN-код")
+    enter_synthetic_pin("594036")
+    find("Изменить PIN-код", wait=60)
+    print("PIN saved on Android", flush=True)
+    shell("am", "force-stop", PACKAGE)
+    shell("am", "start", "-W", "-n", MAIN)
+    find("Введите PIN-код", wait=60)
+    assert not any("Лента" in text(n) or "Главная" in text(n) for n in tree().iter("node"))
+    enter_synthetic_pin("123456")
+    find("Неверный PIN-код", wait=60)
+    enter_synthetic_pin("594036")
+    find("Бытовая химия", wait=60)
+    print("Android Keystore PIN survived process death, rejected incorrect input and unlocked", flush=True)
+
+
 def check():
     if shell("getprop", "ro.kernel.qemu") != "1":
         raise RuntimeError("Only a clean Android emulator is supported")
@@ -134,6 +191,8 @@ def check():
     find("Что проверим?")
     screen("06-assistant")
     print("Five destinations opened offline", flush=True)
+    check_local_chat()
+    check_lock()
 
 
 if __name__ == "__main__":
