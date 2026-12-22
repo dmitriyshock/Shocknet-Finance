@@ -38,8 +38,10 @@ if "$sdk/apksigner" verify "$work/base.apk" >/dev/null 2>&1; then
   echo 'Refusing to sign an already signed APK.' >&2
   exit 1
 fi
+# apksigner tries the keystore password for the key automatically. Reusing
+# file: for --key-pass would consume a second line from the same file.
 "$sdk/apksigner" sign --ks "$keystore" --ks-key-alias shocknight \
-  --ks-pass "file:$password_file" --key-pass "file:$password_file" \
+  --ks-pass "file:$password_file" \
   --out "$work/$apk" "$work/base.apk"
 tool/check_apk.sh "$work/$apk"
 git archive --prefix="Shocknet-Finance-$v/" --format=zip -o "$work/$src" "$tag"
