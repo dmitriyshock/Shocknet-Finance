@@ -181,8 +181,9 @@ class BackupDatabaseService {
       return false;
     }
 
-    if (await selectedFile.length() > maxHistoryBytes)
+    if (await selectedFile.length() > maxHistoryBytes) {
       throw const FormatException('too_large');
+    }
     final data = await LegacyImport.read(db, await selectedFile.readAsBytes());
     final history = HistoryService(db);
     final expected = (await history.snapshot(chats: data.chats)).fingerprint;

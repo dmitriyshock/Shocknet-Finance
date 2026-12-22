@@ -226,8 +226,9 @@ List<(TransactionInDB, String?)> _recentTransactionsToCreate() {
     String? tagId,
   }) {
     var date = DateTime(now.year, now.month, now.day - daysAgo, hour, minute);
-    if (date.isAfter(now))
+    if (date.isAfter(now)) {
       date = now.subtract(Duration(minutes: recent.length));
+    }
 
     recent.add((
       transactionRow(

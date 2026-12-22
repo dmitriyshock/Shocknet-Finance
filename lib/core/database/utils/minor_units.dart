@@ -15,8 +15,9 @@ abstract final class MinorUnits {
   static const max = 9007199254740991;
 
   static int scale(int digits) {
-    if (digits < 0 || digits >= scales.length)
+    if (digits < 0 || digits >= scales.length) {
       throw const FormatException('precision');
+    }
     return scales[digits];
   }
 
@@ -39,8 +40,9 @@ abstract final class MinorUnits {
     if (units > max ~/ factor) throw const FormatException('overflow');
     final decimals = (match[3] ?? '').padRight(digits, '0');
     final tail = decimals.substring(digits);
-    if (!round && tail.contains(RegExp('[1-9]')))
+    if (!round && tail.contains(RegExp('[1-9]'))) {
       throw const FormatException('precision');
+    }
     final value =
         units * factor +
         (digits == 0 ? 0 : int.parse(decimals.substring(0, digits))) +
@@ -92,8 +94,9 @@ abstract final class MinorUnits {
   static int sum(Iterable<int> amounts) {
     var total = 0;
     for (final a in amounts) {
-      if (a > max || a < -max || (total + a).abs() > max)
+      if (a > max || a < -max || (total + a).abs() > max) {
         throw const FormatException('overflow');
+      }
       total += a;
     }
     return total;
@@ -101,8 +104,9 @@ abstract final class MinorUnits {
 
   /// Distributes a known total by largest remainder, preserving the last kopeck.
   static List<int> allocate(int total, List<int> weights) {
-    if (total < 0 || weights.any((v) => v < 0))
+    if (total < 0 || weights.any((v) => v < 0)) {
       throw const FormatException('weight');
+    }
     final sumWeights = sum(weights);
     if (sumWeights == 0) {
       if (total != 0) throw const FormatException('weight');

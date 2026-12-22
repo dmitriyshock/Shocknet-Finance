@@ -302,8 +302,9 @@ void main() {
 
   test('DMARC alone cannot authorize an unknown receipt sender', () async {
     response = (uri) {
-      if (uri.queryParameters['format'] == 'metadata')
+      if (uri.queryParameters['format'] == 'metadata') {
         return metadata('1', sender: 'orders@unknown.example');
+      }
       return fallback(uri);
     };
     final result = await sync.refresh(await configure());
