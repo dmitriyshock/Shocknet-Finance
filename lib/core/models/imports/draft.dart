@@ -156,7 +156,8 @@ class FinanceDraft {
   int get signedMinor => kind == FlowKind.expense ? -totalMinor : totalMinor;
 
   List<String> claims(String account) => [
-    if (fiscal) fingerprint('fiscal', [fn!, fd!, fp!]),
+    if (fiscal)
+      fingerprint('fiscal', [fn!, fiscalNumber(fd!), fiscalNumber(fp!)]),
     if (messageId != null && gmailAccount != null)
       fingerprint('gmail', [gmailAccount!, messageId!]),
     if (bankId != null) fingerprint('bank', [account, bankId!]),

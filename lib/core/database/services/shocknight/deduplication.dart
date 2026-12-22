@@ -93,24 +93,46 @@ class Deduplication {
     final identities = partial ? <String>[] : d.claims(account);
     if (identities.isNotEmpty) {
       final marks = List.filled(identities.length, '?').join(',');
-      final hits = await db.rows('''
-        SELECT DISTINCT t.id,t.valueMinor,t.type,t.accountID,l.receipt_id,r.total_minor,r.fn,r.fd,r.fp
-        FROM sf_claims c JOIN transactions t ON t.id=c.tx
-        LEFT JOIN sf_ledger l ON l.tx=t.id
-        LEFT JOIN sf_receipts r ON r.id=l.receipt_id WHERE c.fingerprint IN ($marks)
-      ''', identities);
+      // Before 1.0.1 a padded document number produced a different
+      // fingerprint. Match the receipt itself too, without rewriting history.
+      // Select its original claim owner for split payments.
+      const legacy = '''
+        UNION ALL
+        SELECT (SELECT l.tx FROM sf_ledger l
+                WHERE l.receipt_id=f.id
+                ORDER BY EXISTS(SELECT 1 FROM sf_claims c
+                  WHERE c.tx=l.tx AND c.fingerprint LIKE 'fiscal:%') DESC,
+                  l.rowid LIMIT 1)
+        FROM sf_receipts f WHERE f.fn=? AND f.fd IS NOT NULL AND f.fp IS NOT NULL
+          AND ltrim(f.fd,'0')=ltrim(?,'0') AND ltrim(f.fp,'0')=ltrim(?,'0')
+      ''';
+      final hits = await db.rows(
+        '''
+        SELECT t.id,t.valueMinor,t.type,t.accountID,l.receipt_id,r.total_minor,r.fn,r.fd,r.fp
+        FROM transactions t LEFT JOIN sf_ledger l ON l.tx=t.id
+        LEFT JOIN sf_receipts r ON r.id=l.receipt_id
+        WHERE t.id IN (SELECT tx FROM sf_claims WHERE fingerprint IN ($marks)
+          ${d.fiscal ? legacy : ''})
+      ''',
+        [
+          ...identities,
+          if (d.fiscal) ...[d.fn, d.fd, d.fp],
+        ],
+      );
       if (hits.length > 1) {
         return (type: MatchType.conflict, tx: null, reason: 'conflicting_ids');
       }
       if (hits.isNotEmpty) {
         final row = hits.first;
         final tx = row.read<String>('id');
+        final amount = row.read<int>('valueMinor');
+        final wholeReceipt = d.hasReceipt && row.data['total_minor'] != null;
         final consistent =
             row.read<String>('type') == dbKind(d.kind) &&
-            (row.read<int>('valueMinor') == d.signedMinor ||
-                (row.data['total_minor'] == d.totalMinor &&
-                    (row.read<int>('valueMinor') < 0) ==
-                        (d.signedMinor < 0))) &&
+            (wholeReceipt
+                ? row.data['total_minor'] == d.totalMinor &&
+                      (amount < 0) == (d.signedMinor < 0)
+                : amount == d.signedMinor) &&
             !differentFiscal(d, row);
         return (
           type: consistent ? MatchType.identical : MatchType.conflict,
@@ -223,8 +245,8 @@ class Deduplication {
       row.data['fd'] != null &&
       row.data['fp'] != null &&
       !(row.data['fn'] == d.fn &&
-          row.data['fd'] == d.fd &&
-          row.data['fp'] == d.fp);
+          sameFiscalNumber(row.readNullable('fd'), d.fd) &&
+          sameFiscalNumber(row.readNullable('fp'), d.fp));
 
   static String dbKind(FlowKind kind) => switch (kind) {
     FlowKind.transfer => 'T',

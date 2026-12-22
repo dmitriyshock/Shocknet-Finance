@@ -420,8 +420,8 @@ class GmailApi {
           (other.fiscal &&
               best.fiscal &&
               (other.fn != best.fn ||
-                  other.fd != best.fd ||
-                  other.fp != best.fp)) ||
+                  !sameFiscalNumber(other.fd, best.fd) ||
+                  !sameFiscalNumber(other.fp, best.fp))) ||
           (other.inn != null && best.inn != null && other.inn != best.inn) ||
           (other.date.difference(best.date).abs().inDays > 1) ||
           (best.items.isNotEmpty &&

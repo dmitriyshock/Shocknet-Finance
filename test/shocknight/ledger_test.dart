@@ -93,6 +93,83 @@ void main() {
       expect(await count('sf_imports'), 2);
     },
   );
+  test(
+    'Fiscal numbers are compared numerically across print, QR and JSON imports',
+    () async {
+      final printed = receipt.copyWith(fd: '00014', fp: '000732');
+      final first = await ledger.save(printed);
+      final file = receipt.copyWith(
+        gmailAccount: null,
+        messageId: null,
+        source: DraftSource.file,
+      );
+      final second = await ledger.save(file);
+      expect(second.state, ImportState.duplicate);
+      expect(second.tx, first.tx);
+      expect(await count('sf_claims'), 2);
+      expect(await count('transactions'), 1);
+      expect((await db.select(db.sfReceipts).getSingle()).fp, '000732');
+      final distinct = await ledger.save(file.copyWith(fn: '0${file.fn}'));
+      expect(distinct.state, ImportState.imported);
+      expect(await count('transactions'), 2);
+    },
+  );
+  test(
+    'Legacy padded receipt claims still identify their original split payment',
+    () async {
+      final split = receipt.copyWith(
+        fd: '00014',
+        fp: '000732',
+        payments: const [
+          Payment('sf-cash', 110000),
+          Payment('sf-card', 140000),
+        ],
+      );
+      final saved = await ledger.save(split);
+      final old = fingerprint('fiscal', [split.fn!, split.fd!, split.fp!]);
+      await db.customStatement(
+        "UPDATE sf_claims SET fingerprint=? WHERE fingerprint LIKE 'fiscal:%'",
+        [old],
+      );
+      final again = receipt.copyWith(
+        gmailAccount: null,
+        messageId: null,
+        source: DraftSource.qr,
+      );
+      final same = await ledger.save(again);
+      expect(same.state, ImportState.duplicate);
+      expect(same.tx, saved.tx);
+      expect((await ledger.save(again)).state, ImportState.duplicate);
+      expect(await count('transactions'), 2);
+      expect(await count('sf_receipts'), 1);
+      expect(await count('sf_claims'), 3);
+      final wrong = await ledger.save(
+        again.copyWith(totalMinor: 110000, items: []),
+      );
+      expect(wrong.state, ImportState.review);
+      expect(wrong.reason, 'different_amount');
+      expect(await count('transactions'), 2);
+    },
+  );
+  test('A split bank statement is compared to the exact leg, never the whole basket', () async {
+    final saved = await ledger.save(bank.copyWith(totalMinor: 150000));
+    await ledger.save(
+      receipt.copyWith(
+        payments: const [
+          Payment('sf-card', 150000),
+          Payment('sf-cash', 100000),
+        ],
+      ),
+    );
+    expect(
+      (await ledger.save(bank.copyWith(totalMinor: 150000))).state,
+      ImportState.duplicate,
+    );
+    final conflict = await ledger.save(bank);
+    expect(conflict.state, ImportState.review);
+    expect(conflict.tx, saved.tx);
+    expect(await count('transactions'), 2);
+  });
   test('Gmail ID scoped per account, file and fiscal IDs global', () async {
     final first = await ledger.save(receipt);
     final file = digestBytes([3, 5, 7]);
