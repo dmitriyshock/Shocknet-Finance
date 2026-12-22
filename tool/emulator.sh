@@ -61,7 +61,12 @@ if [[ "${1:-}" = signed && -d previous ]]; then
 fi
 adb -e install "$first"
 adb -e logcat -c
-if ! python3 tool/emulator_smoke.py "$apk"; then
+case "${TEST_SUITE:-smoke}" in
+  smoke) suite=(tool/emulator_smoke.py "$apk") ;;
+  documents|backup) suite=(tool/emulator_files.py "$TEST_SUITE") ;;
+  *) exit 64 ;;
+esac
+if ! python3 "${suite[@]}"; then
   adb -e logcat -d -v brief AndroidRuntime:E flutter:E linker:E '*:S' | tail -70
   exit 1
 fi

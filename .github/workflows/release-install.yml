@@ -2,6 +2,11 @@ name: Published Android package
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: Offline checks to run on a fresh emulator
+        type: choice
+        options: [smoke, documents, backup, all]
+        default: smoke
       previous:
         description: Optional previous release tag for an in-place upgrade test (vX.Y.Z)
         type: string
@@ -11,6 +16,10 @@ permissions:
 
 jobs:
   install:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["smoke","documents","backup"]' || format('["{0}"]', inputs.suite)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -21,13 +30,15 @@ jobs:
       - name: Fetch released APK, sources and checksums from this repository
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIOUS: ${{ inputs.previous }}
+          PREVIOUS: ${{ matrix.suite == 'smoke' && inputs.previous || '' }}
         run: tool/download_release.sh
-      - name: Verify the release signature and preserve a receipt and PIN across installation
+      - name: Verify the release signature and run the selected offline scenario
+        env:
+          TEST_SUITE: ${{ matrix.suite }}
         run: tool/emulator.sh signed
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
-          name: signed-device-result
+          name: signed-device-${{ matrix.suite }}
           path: device-result/
           retention-days: 7
