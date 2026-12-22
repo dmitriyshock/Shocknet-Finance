@@ -1,0 +1,30 @@
+{
+  "format": "shocknet.import",
+  "version": 1,
+  "operations": [
+    {
+      "merchant": "Тестовый магазин",
+      "date": "2026-01-15T16:30:00+03:00",
+      "kind": "expense",
+      "receipt": true,
+      "totalMinor": 250000,
+      "currency": "RUB",
+      "items": [
+        {
+          "name": "Креветки",
+          "totalMinor": 200000,
+          "quantityMicros": 2000000,
+          "unit": "кг",
+          "priceMinor": 100000
+        },
+        {
+          "name": "Стиральный порошок",
+          "totalMinor": 50000,
+          "quantityMicros": 1000000,
+          "unit": "шт",
+          "priceMinor": 50000
+        }
+      ]
+    }
+  ]
+}
