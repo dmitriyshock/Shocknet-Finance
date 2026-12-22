@@ -1,43 +1,30 @@
-name: 🐛 Bug Report
-description: Report a bug/problem so we can fix it
-labels:
-  - 'type: bug'
+name: Сообщить об ошибке
+description: Опишите сбой в Shocknet Finance на тестовых данных
+labels: [bug]
 body:
-  - type: checkboxes
+  - type: markdown
     attributes:
-      label: Prerequisites
-      description: Please ensure you have completed all of the following.
-      options:
-        - label: I have read the [Contributing Guidelines](https://github.com/enrique-lozano/Monekin/blob/main/CONTRIBUTING.md#report-issues-and-request-features).
-          required: true
-        - label: I have searched for [existing issues](https://github.com/enrique-lozano/Monekin/issues?q=is%3Aissue) that already report this problem, without success.
-          required: true
-        - label: I have the app updated to the latest published version.
-          required: true
-  - type: textarea
-    attributes:
-      label: Current Behavior
-      description: A clear description of what the bug is and how it manifests. Add some screenshots or videos if you need to.
-    validations:
-      required: true
-  - type: textarea
-    attributes:
-      label: Expected Behavior
-      description: A clear description of what you expected to happen.
-    validations:
-      required: true
-  - type: textarea
-    attributes:
-      label: Steps to Reproduce
-      description: Please explain the steps required to duplicate this issue.
-    validations:
-      required: true
+      value: |
+        Обращение увидят все. Используйте вымышленные суммы и названия.
+        Уберите адреса, реквизиты, чеки, ссылки ОФД, ключи и сведения о счетах.
+        [Пример безопасного чека](https://github.com/dmitriyshock/Shocknet-Finance/blob/main/docs/examples/receipt.json)
   - type: input
+    id: version
     attributes:
-      label: In which device / OS did you find the issue
-      description: Specify the device or OS (Windows, Android...) if you consider this information relevant
-      placeholder: 'Ex: Samsung Galaxy S21 - Android 14'
+      label: Версии Shocknet Finance и Android
+      placeholder: 1.0.0, Android 15
+    validations:
+      required: true
   - type: textarea
+    id: reproduce
     attributes:
-      label: Additional Information
-      description: List any other information that is relevant to your issue. Stack traces, related issues, suggestions on how to fix, forum links, etc.
+      label: Как воспроизвести ошибку
+      description: Укажите раздел, порядок действий и состояние подключения к сети.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Что произошло и какого результата вы ожидали
+    validations:
+      required: true
