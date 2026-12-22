@@ -11,6 +11,11 @@ info=$("$build/aapt" dump badging "$apk")
 manifest="${info%%$'\n'*}"
 echo "$manifest"
 grep -Fq "name='com.shocknight.finance' versionCode='${version#*+}' versionName='${version%+*}'" <<< "$manifest"
+grep -Fxq "application-label:'Shocknet Finance'" <<< "$info"
+if grep -Fq 'application-debuggable' <<< "$info"; then
+  echo 'Release APK is debuggable.' >&2
+  exit 1
+fi
 "$build/zipalign" -P 16 -c 4 "$apk"
 unzip -tq "$apk"
 cert=$("$build/apksigner" verify --verbose --print-certs "$apk")
