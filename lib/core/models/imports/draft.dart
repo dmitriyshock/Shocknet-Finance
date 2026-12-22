@@ -27,6 +27,17 @@ String normalizeName(String text) => text
     .replaceAll('ё', 'е')
     .replaceAll(RegExp(r'[^а-яa-z0-9]+'), ' ')
     .trim();
+
+/// Document and receipt sign numbers are decimal values. OFD printouts
+/// can pad them with leading zeros that JSON removes. Keep the hardware FN
+/// literal and preserve the original document strings in the database.
+String fiscalNumber(String field) =>
+    field.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+bool sameFiscalNumber(String? first, String? second) =>
+    first != null &&
+    second != null &&
+    fiscalNumber(first) == fiscalNumber(second);
+
 String digestBytes(List<int> data) => sha256.convert(data).toString();
 String fingerprint(String type, Iterable<String> parts) =>
     '$type:${digestBytes(utf8.encode(jsonEncode(parts.toList())))}';

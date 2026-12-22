@@ -5,6 +5,8 @@ import 'package:html/parser.dart' as html;
 import 'package:monekin/core/database/utils/minor_units.dart';
 import 'package:monekin/core/models/imports/draft.dart';
 
+part 'receipt_columns.dart';
+
 String cleanText(String value) => value
     .replaceAll(
       RegExp(
@@ -104,7 +106,7 @@ class ReceiptParser {
     }
     final root = html.parseFragment(content);
     final out = StringBuffer();
-    void visit(dom.Node node, int depth) {
+    void visit(dom.Node node, int depth, {bool inCell = false}) {
       if (depth > 70 || out.length > maxText) {
         throw const FormatException('limit');
       }
@@ -160,12 +162,16 @@ class ReceiptParser {
         'table',
         'hr',
       }.contains(tag);
-      if (block) out.writeln();
+      final cell = tag == 'td' || tag == 'th';
+      final inline = inCell && tag != 'tr' && tag != 'table';
+      final boundary = inline ? ' ' : '\n';
+      if (block) out.write(boundary);
+      final multi = cell && (element?.parent?.children.length ?? 0) > 1;
       for (final child in node.nodes) {
-        visit(child, depth + 1);
+        visit(child, depth + 1, inCell: inline || multi);
       }
-      if (tag == 'td' || tag == 'th') out.write('\t');
-      if (block) out.writeln();
+      if (cell) out.write('\t');
+      if (block) out.write(boundary);
     }
 
     visit(root, 0);
@@ -200,11 +206,12 @@ class ReceiptParser {
           ).hasMatch(raw)
           ? plainHtml(raw)
           : raw;
-      final scan = RegExp(
+      final scans = RegExp(
         r'(?:^|[?\s])((?:t|fn|s|n|i|fp)=[0-9T.,:]+(?:&(?:t|fn|s|n|i|fp)=[0-9T.,:]+){4,6})(?=$|[\s&#])',
-      ).firstMatch(text);
-      if (scan != null) {
-        final qr = parseQr(scan[1]!, source: source);
+      ).allMatches(text).map((m) => m[1]!).toSet();
+      if (scans.length > 1) throw const FormatException('multiple_qr');
+      if (scans.isNotEmpty) {
+        final qr = parseQr(scans.single, source: source);
         FinanceDraft? detailed;
         if (text.contains('\n')) {
           try {
@@ -213,21 +220,7 @@ class ReceiptParser {
             detailed = null;
           }
         }
-        drafts = [
-          detailed == null
-              ? qr
-              : detailed.copyWith(
-                  fn: qr.fn,
-                  fd: qr.fd,
-                  fp: qr.fp,
-                  kind: qr.kind,
-                  date: qr.date,
-                  dateOnly: false,
-                  needsReview:
-                      detailed.needsReview ||
-                      detailed.totalMinor != qr.totalMinor,
-                ),
-        ];
+        drafts = [detailed == null ? qr : _combine(detailed, qr)];
       } else {
         drafts = [parseText(text, source: source, received: received)];
       }
@@ -248,6 +241,32 @@ class ReceiptParser {
       result.add(draft);
     }
     return result;
+  }
+
+  /// A paper receipt can contain unrelated promotion or return codes.
+  /// Only fill missing fields when the printed facts and QR agree.
+  static FinanceDraft _combine(FinanceDraft d, FinanceDraft qr) {
+    final dateMatches =
+        d.date.year == qr.date.year &&
+        d.date.month == qr.date.month &&
+        d.date.day == qr.date.day &&
+        (d.dateOnly ||
+            (d.date.hour == qr.date.hour && d.date.minute == qr.date.minute));
+    final conflict =
+        !dateMatches ||
+        d.totalMinor != qr.totalMinor ||
+        d.kind != qr.kind ||
+        (d.fn != null && d.fn != qr.fn) ||
+        (d.fd != null && !sameFiscalNumber(d.fd, qr.fd)) ||
+        (d.fp != null && !sameFiscalNumber(d.fp, qr.fp));
+    if (conflict) return d.copyWith(needsReview: true);
+    return d.copyWith(
+      fn: d.fn ?? qr.fn,
+      fd: d.fd ?? qr.fd,
+      fp: d.fp ?? qr.fp,
+      date: d.dateOnly ? qr.date : d.date,
+      dateOnly: false,
+    );
   }
 
   FinanceDraft parseQr(String raw, {DraftSource source = DraftSource.qr}) {
@@ -498,10 +517,35 @@ class ReceiptParser {
   static const _qty = r'\d{1,10}(?:[,.]\d{1,6})?';
   static const _unit = r'(шт\.?|кг|г|мл|л|метр|м|уп\.?|ед\.?|порц\.?)?';
   static final _date = RegExp(
-    r'(?:^|\D)(\d{1,2}[./-]\d{1,2}[./-](?:20\d\d|19\d\d)|(?:20\d\d|19\d\d)-\d\d-\d\d)(?:[T ,]+(\d{1,2}:\d\d(?::\d\d)?))?(?:$|\D)',
+    r'(?:^|\D)(\d{1,2}[./-]\d{1,2}[./-](?:20\d\d|19\d\d|\d\d(?=[T ,]+\d{1,2}:\d\d))|(?:20\d\d|19\d\d)-\d\d-\d\d)(?:[T ,]+(\d{1,2}:\d\d(?::\d\d)?))?(?:$|\D)',
   );
+  static const _months = [
+    'января',
+    'февраля',
+    'марта',
+    'апреля',
+    'мая',
+    'июня',
+    'июля',
+    'августа',
+    'сентября',
+    'октября',
+    'ноября',
+    'декабря',
+  ];
+  static final _writtenDate = RegExp(
+    r'(?:^|[^\d])(\d{1,2}) +([а-яё]{3,8}) +((?:19|20)\d\d)(?: +г(?:ода|\.)?)?(?: +в)?(?=$|[ ,\n])',
+    caseSensitive: false,
+  );
+  static String _numericDates(String input) =>
+      input.replaceAllMapped(_writtenDate, (match) {
+        final month = _months.indexOf(match[2]!.toLowerCase()) + 1;
+        if (month == 0) return match[0]!;
+        return ' ${match[1]}.$month.${match[3]}';
+      });
+
   static final _total = RegExp(
-    '^(?:итого(?:вая сумма| к оплате| с учетом скид[оки]*)?|итог|к оплате|сумма чека|всего(?: к оплате)?|сумма расч[её]та|полная стоимость|оплачено)'
+    '^(?:итого(?:вая сумма| к оплате| с уч[её]том скид[оки]*)?|итог(?: чека)?|к оплате|сумма (?:по чеку|чека)|всего(?: к оплате)?|сумма расч[её]та|полная стоимость|оплачено)'
     r'\s*(?:\(\s*руб\.?\s*\)|₽)?\s*[:=—-]?\s*('
     '$_money'
     r')\s*'
@@ -510,7 +554,7 @@ class ReceiptParser {
     caseSensitive: false,
   );
   static final _totalHeader = RegExp(
-    r'^(итог[о]?|итоговая сумма|к оплате|сумма чека|всего к оплате)\s*[:=]?\s*$',
+    r'^(итог[о]?|итоговая сумма|к оплате|сумма (?:по чеку|чека)|всего к оплате)\s*[:=]?\s*$',
     caseSensitive: false,
   );
   static final _onlyPrice = RegExp(
@@ -558,13 +602,13 @@ class ReceiptParser {
     caseSensitive: false,
   );
   static final _simple = RegExp(
-    r'^(.{2,440}?)(?:\t+|\.{2,}| {2,}|\s*=\s*|\s+)(\d{1,12}[.,]\d\d)\s*' +
+    r'^(.{2,440}?)(?:\t+|\.{2,}| {2,}|\s*=\s*|\s+)((?:\d{1,3}(?: \d{3}){1,3}|\d{1,12})[.,]\d\d)\s*' +
         _currency +
         r'$',
     caseSensitive: false,
   );
   static final _metadata = RegExp(
-    r'^(?:кассов|электрон|дата|признак|адрес|кассир|телефон|сайт|инн|фп|фд|фн|ндс|в т\.?\s*ч|в том числе|нало[гч]|безнал|электронн|сумм|всего|позици|стоимость|итог|оплат|получено|сдача|скид|карт|банковск|номер|товар[ы ]?$|чек|куплен|покупк|рн |облага|тип |поряд|цена|наименование|кол-во|магазин|поставщик|продавец|рег\.|место|офд|ккт|смена|оператор|платеж|заказ|возврат|приход|спасибо|скидка|бонус|кэшбэк|балл|подытог|предоплат|аванс|касса|сообщение|http|www\.)',
+    r'^(?:кассов|электронн(?:ый чек|ыми|ая оплата|ые средства)|дата|признак|адрес|кассир|телефон|сайт|инн|фп|фд|фн|ндс|в т\.?\s*ч|в том числе|нало[гч]|безнал|сумм|всего|позици|стоимость|итог|оплат|получено|сдача|скид|карт(?:а|ой|е|ы|у)(?:\s|:|$)|банковск|номер|товар[ы ]?$|чек|куплен|покупк|рн |облага|тип |поряд|цена|наименование|кол-во|магазин|поставщик|продавец|рег\.|место|офд|ккт|смена|оператор|платеж|заказ|возврат|приход|спасибо|скидка|бонус|кэшбэк|балл|подытог|предоплат|аванс|касса|сообщение|http|www\.)',
     caseSensitive: false,
   );
 
@@ -752,7 +796,7 @@ class ReceiptParser {
     }
     final text = lines.join('\n');
     final merchant = merchantOf(text);
-    final stamp = _date.firstMatch(text);
+    final stamp = _date.firstMatch(_numericDates(text));
     final date = stamp != null
         ? documentDate('${stamp[1]}${stamp[2] == null ? '' : ' ${stamp[2]}'}')
         : received;
@@ -808,26 +852,42 @@ class ReceiptParser {
       caseSensitive: false,
     ).hasMatch(text);
     bool? quantityFirst;
-    for (int i = 0; i < (last ?? 0); i++) {
-      final line = lines[i];
-      final key = line.toLowerCase();
-      final q = key.indexOf(RegExp(r'кол-?во|количество|кол\.'));
-      final p = key.indexOf('цена');
-      if (q >= 0 && p >= 0) {
-        quantityFirst = q < p;
+    _ReceiptColumns? columns;
+    for (final (i, line) in lines.indexed) {
+      final cells = _ReceiptColumns.split(line);
+      final header = _ReceiptColumns.header(cells);
+      if (header != null) {
+        columns = header;
         continue;
       }
-      if (_metadata.hasMatch(line) ||
-          line.contains('://') ||
-          _date.hasMatch(line)) {
+      if (i == last || _total.hasMatch(line) || _totalHeader.hasMatch(line)) {
+        columns = null;
         continue;
       }
-      final product = _product(
-        line,
-        i > 0 ? lines[i - 1] : null,
-        quantityFirst,
-      );
-      if (product == null) continue;
+      if (line.contains('://') || _date.hasMatch(line)) continue;
+      LineItem? product;
+      if (columns != null && cells.length > 1) {
+        product = columns.item(cells);
+        if (product == null) {
+          if (!_metadata.hasMatch(line)) uncertain = true;
+          continue;
+        }
+      } else {
+        columns = null;
+        // Outside a labelled table, do not treat promotions or payment
+        // details following the total as additional basket lines.
+        if (i >= (last ?? 0)) continue;
+        final key = line.toLowerCase();
+        final q = key.indexOf(RegExp(r'кол-?во|количество|кол\.'));
+        final p = key.indexOf('цена');
+        if (q >= 0 && p >= 0) {
+          quantityFirst = q < p;
+          continue;
+        }
+        if (_metadata.hasMatch(line)) continue;
+        product = _product(line, i > 0 ? lines[i - 1] : null, quantityFirst);
+        if (product == null) continue;
+      }
       if (items.length >= 1000) throw const FormatException('items');
       if (product.quantityMicros != null && product.priceMinor != null) {
         final expected = MinorUnits.ratio(
