@@ -27,6 +27,7 @@ import 'package:monekin/core/routes/route_utils.dart';
 import 'package:monekin/core/services/home_widgets/home_widget_service.dart';
 import 'package:monekin/core/services/notifications/inactivity_reminder_service.dart';
 import 'package:monekin/core/services/notifications/pending_reminders_service.dart';
+import 'package:monekin/core/services/shocknight/licenses.dart';
 import 'package:monekin/core/utils/app_utils.dart';
 import 'package:monekin/core/utils/keyboard_intents.dart';
 import 'package:monekin/core/utils/logger.dart';
@@ -39,6 +40,7 @@ Future<void> financeWorker() => runFinanceJob();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(financeLicenses);
 
   await UserSettingService.instance.initializeGlobalStateMap();
   await AppDataService.instance.initializeGlobalStateMap();

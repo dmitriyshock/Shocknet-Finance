@@ -10,3 +10,7 @@
 - [Модели tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) и [ZXing Core](https://github.com/zxing/zxing/blob/master/LICENSE) распространяются на условиях Apache License 2.0. Файлы rus.traineddata и eng.traineddata скопированы без изменений. [Текст лицензии](../android/app/src/main/assets/tessdata/LICENSE) входит в APK.
 - SHA-256 русской модели e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225
 - SHA-256 английской модели 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+
+This software is based in part on the work of the Independent JPEG Group.
+
+[Текст лицензии IJG](../assets/notices/jpeg.txt) · [Leptonica](../assets/notices/leptonica.txt) · [libpng](../assets/notices/png.txt) · [Остальные компоненты распознавания](../assets/notices/android.txt). Уведомления также доступны в приложении через раздел «О приложении».
