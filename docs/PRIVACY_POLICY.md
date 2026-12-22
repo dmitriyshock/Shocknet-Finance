@@ -1,64 +1,45 @@
-**Privacy Policy**
+# Конфиденциальность в Shocknet Finance
 
-Enrique Lozano/Lozin Technologies built the Monekin app as an Open Source app. This SERVICE is provided by Enrique Lozano/Lozin Technologies at no cost and is intended for use as is.
+Редакция от 22 декабря 2026 года. Эта информация относится к Android-приложению Shocknet Finance с идентификатором `com.shocknight.finance`. Приложение основано на Monekin и развивается независимо. У разработчика Shocknet Finance нет сервера для сбора почты, финансовых записей или запросов. В приложении нет рекламы и встроенной аналитики действий пользователя.
 
-This page is used to inform visitors regarding my policies with the collection, use, and disclosure of Personal Information if anyone decided to use my Service.
+## Данные телефона
 
-If you choose to use my Service, then you agree to the collection and use of information in relation to this policy. The Personal Information that I collect is used for providing and improving the Service. I will not use or share your information with anyone except as described in this Privacy Policy.
+Счета, категории, остатки, операции, чеки, товары, бюджеты, цели, правила, история импорта и беседы хранятся в SQLite в каталоге приложения. Для привязки карты к счёту достаточно последних четырёх цифр. Не вводите полные реквизиты карты, банковские пароли, защитные коды и ключи в названия, заметки и чат. Приложению не нужны доступ к SMS или вход в интернет-банк.
 
-The terms used in this Privacy Policy have the same meanings as in our Terms and Conditions, which are accessible at Monekin unless otherwise defined in this Privacy Policy.
+Дополнительная блокировка открывается по шестизначному PIN-коду и/или с помощью системной проверки Android. Биометрические данные обрабатывает Android. База SQLite использует изоляцию приложений и защиту устройства. Отдельного шифрования всего файла базы в этой версии нет. PIN-код ограничивает доступ к интерфейсу. При включённой блокировке приложение также ограничивает снимки экрана и скрывает значения в виджете. Используйте защищённую блокировку самого телефона.
 
-**Information Collection and Use**
+Запись микрофона начинается по действию пользователя. Временный файл записи удаляется после считывания или отмены. Приложение очищает оставшиеся временные записи при следующем запуске. Файлы, которые вы сами выбрали для импорта, остаются в их исходном расположении. Разрешение на доступ к файлу выдаётся через Android. Фото для распознавания делает выбранное системное приложение камеры. Локальное распознавание текста и QR не требует внешней службы.
 
-For a better experience, while using our Service, I may require you to provide us with certain personally identifiable information. The information that I request will be retained on your device and is not collected by me in any way.
+## Когда информация уходит с устройства
 
-The app does use third-party services that may collect information used to identify you.
+| Действие | Получатель и данные |
+| --- | --- |
+| Подключение Gmail | Google получает запрос авторизации, фильтры поиска и идентификаторы запрашиваемых сообщений и вложений. Приложение использует доступ только для чтения. Google предоставляет разрешение на весь ящик. Выбор кандидатов ограничен фильтрами чеков. |
+| Загрузка чека по ссылке | Только после согласия выбранный оператор фискальных данных получает запрос документа, включая адрес ссылки и сетевой адрес устройства. Сеанс Google ему не передаётся. |
+| Копия в Drive | Google Drive получает зашифрованный файл, его размер, служебное имя, время и контрольную сумму. Используется закрытая папка приложения. |
+| Вход через ChatGPT | OpenAI обрабатывает авторизацию, идентификатор установки и запрос доступных моделей. При выборе внешней модели передаются текст текущего вопроса, инструкции и описания допустимых инструментов. |
+| Обращение к Groq | Groq получает запрос проверки ключа или выбора модели. При выборе этого провайдера ему передаются вопрос и инструкции. После отдельного подтверждения распознавания речи передаётся выбранная аудиозапись. |
+| Категоризация и пояснение отчёта | Выбранный провайдер получает только предложенные к отправке названия и категории либо сводные показатели. Не отправляйте данные, которые не хотите раскрывать. |
+| Курсы, поиск инструментов и логотипы | В исходных инструментах учёта валют и портфеля используются Frankfurter, Yahoo Finance и Financial Modeling Prep. Запрос может содержать пару валют, дату, название или тикер инструмента. |
+| Проверка версии и открытие внешних ссылок | GitHub получает запрос к публичным сведениям о выпусках. Для просмотра документации и релизов запускается системный браузер. |
+| Сохранение и передача отчёта | Выбранная программа или хранилище получает экспортированный файл. PDF, CSV, XLSX и JSON не зашифрованы. Системное меню позволяет выбрать получателя. |
 
-Link to the privacy policy of third-party service providers used by the app
+Сетевые сервисы видят технические сведения о запросах, в том числе IP-адрес. Обработка и сроки хранения у соответствующего поставщика регулируются его условиями. Отключение связи на телефоне не удаляет файлы или сведения, уже переданные в другие сервисы.
 
-- [Google Play Services](https://www.google.com/policies/privacy/)
+## Ограничения на использование данных Google
 
-**Log Data**
+Gmail применяется для поиска чеков и заполнения учёта. Разрешение Drive запрашивается отдельно для сохранения и восстановления истории. Почта и вложения обрабатываются на устройстве. После разбора могут сохраняться поля чека, ключ почтового аккаунта, идентификатор сообщения, статус импорта и тема нераспознанного сообщения для разбора ошибки. Тело почтового ящика не загружается в модель. Приложение не передаёт исходные письма ИИ, не продаёт данные Google и не использует их для рекламы или обучения общей модели. Извлечённые финансовые записи входят в историю и могут оказаться в созданных вами копиях, отчётах и выбранных для анализа данных.
 
-I want to inform you that whenever you use my Service, in a case of an error in the app I collect data and information (through third-party products) on your phone called Log Data. This Log Data may include information such as your device Internet Protocol (“IP”) address, device name, operating system version, the configuration of the app when utilizing my Service, the time and date of your use of the Service, and other statistics.
+Использование и передача данных Google API должны соответствовать [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), включая Limited Use, и [политике Workspace API](https://developers.google.com/workspace/workspace-api-user-data-developer-policy). Публикация кода и APK не означает прохождение верификации Google. Требования для владельца проекта описаны в [инструкции Google](GOOGLE.md).
 
-**Cookies**
+## Защита и удаление
 
-Cookies are files with a small amount of data that are commonly used as anonymous unique identifiers. These are sent to your browser from the websites that you visit and are stored on your device's internal memory.
+1. Для OAuth и Groq используется отдельное хранилище под защитой Android Keystore. Краткоживущие токены Google выдаются Google Play Services. Эти сведения и блокировка не входят в финансовый экспорт и резервную копию.
+2. Защищённые файлы `.snb` содержат финансовые записи, правила и локальную историю диалогов. Они шифруются на телефоне с AES-256-GCM. Пароль для автоматического расписания хранится под защитой Android Keystore до отключения расписания. Пароль для нового устройства нужно хранить самостоятельно.
+3. Остановите автоматические задания в соответствующем разделе. Там же можно отключить аккаунт или отозвать разрешения Google. Также доступны [подключения учётной записи Google](https://myaccount.google.com/connections). Полный отзыв затрагивает все разрешения этого проекта для выбранного аккаунта.
+4. В настройках ИИ можно выйти из профиля ChatGPT и удалить ключи Groq. При подозрении на утечку отзовите доступ у соответствующего поставщика. Текст, отправленный по вашей инициативе во внешний сервис, может остаться у него.
+5. Для полного удаления локальных данных откройте «Настройки» → «Безопасность» и подтвердите удаление. Android очистит историю, диалоги, настройки, привязки и ключи на этом устройстве. Это действие необратимо. Копии вне приложения, в том числе скрытые данные Drive, удаляются отдельно средствами соответствующего хранилища.
 
-This Service does not use these “cookies” explicitly. However, the app may use third-party code and libraries that use “cookies” to collect information and improve their services. You have the option to either accept or refuse these cookies and know when a cookie is being sent to your device. If you choose to refuse our cookies, you may not be able to use some portions of this Service.
+Политики сервисов доступны у [Google](https://policies.google.com/privacy), [OpenAI](https://openai.com/policies/privacy-policy/), [Groq](https://groq.com/privacy-policy/) и [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
-**Service Providers**
-
-I may employ third-party companies and individuals due to the following reasons:
-
-- To facilitate our Service;
-- To provide the Service on our behalf;
-- To perform Service-related services; or
-- To assist us in analyzing how our Service is used.
-
-I want to inform users of this Service that these third parties have access to their Personal Information. The reason is to perform the tasks assigned to them on our behalf. However, they are obligated not to disclose or use the information for any other purpose.
-
-**Security**
-
-I value your trust in providing us your Personal Information, thus we are striving to use commercially acceptable means of protecting it. But remember that no method of transmission over the internet, or method of electronic storage is 100% secure and reliable, and I cannot guarantee its absolute security.
-
-**Links to Other Sites**
-
-This Service may contain links to other sites. If you click on a third-party link, you will be directed to that site. Note that these external sites are not operated by me. Therefore, I strongly advise you to review the Privacy Policy of these websites. I have no control over and assume no responsibility for the content, privacy policies, or practices of any third-party sites or services.
-
-**Children’s Privacy**
-
-These Services do not address anyone under the age of 13. I do not knowingly collect personally identifiable information from children under 13 years of age. In the case I discover that a child under 13 has provided me with personal information, I immediately delete this from our servers. If you are a parent or guardian and you are aware that your child has provided us with personal information, please contact me so that I will be able to do the necessary actions.
-
-**Changes to This Privacy Policy**
-
-I may update our Privacy Policy from time to time. Thus, you are advised to review this page periodically for any changes. I will notify you of any changes by posting the new Privacy Policy on this page.
-
-This policy is effective as of 2022-12-15
-
-**Contact Us**
-
-If you have any questions or suggestions about my Privacy Policy, do not hesitate to contact me at lozin.technologies@gmail.com.
-
-This privacy policy page was created at [privacypolicytemplate.net](https://privacypolicytemplate.net) and modified/generated by [App Privacy Policy Generator](https://app-privacy-policy-generator.nisrulz.com/)
+По общим вопросам используйте [страницу проекта](https://github.com/dmitriyshock/Shocknet-Finance). Не прикрепляйте к публичным обращениям письма, банковские документы, ключи, пароли, базу, адреса чеков и отчёты.
