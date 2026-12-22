@@ -9,6 +9,7 @@ import 'components.dart';
 import 'entry_editor.dart';
 import 'gmail_page.dart';
 import 'payment_page.dart';
+import 'receipt_flow.dart';
 
 typedef _Receipt = ({
   String tx,
@@ -106,6 +107,11 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
       return;
     }
     final options = {
+      if (pending &&
+          item.accountKey != null &&
+          item.messageId != null &&
+          item.reason == 'ofd_link')
+        6: t.sf.ofd_open,
       if (pending) 1: t.sf.to_check,
       if (tx != null) 2: t.sf.open_payment,
       if (pending && item.accountKey != null && item.messageId != null)
@@ -122,6 +128,29 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
     if (!mounted || choice == null) return;
     try {
       switch (choice) {
+        case 6:
+          final service = GmailSync(CloudLinks(widget.db));
+          try {
+            final result = await whileBusy(
+              context,
+              t.sf.checking,
+              () => service.receiptLinks(item.id),
+            );
+            if (!mounted) return;
+            await importOfdLink(
+              context,
+              widget.db,
+              result.links,
+              source: DraftSource.gmail,
+              accountId: result.account,
+              received: result.received,
+              reviewId: item.id,
+            );
+          } catch (e) {
+            if (mounted) cloudError(context, e);
+          } finally {
+            service.close();
+          }
         case 1:
           final db = widget.db;
           final value = await (db.select(
@@ -207,6 +236,7 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
       'too_large' => t.sf.too_large,
       'amount' => t.sf.check_total,
       'account' => t.sf.select_account,
+      'ofd_link' => t.sf.ofd_found,
       'unrecognized' => t.sf.unrecognized,
       _ => t.sf.uncertain,
     },

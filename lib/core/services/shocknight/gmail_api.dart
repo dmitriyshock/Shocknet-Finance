@@ -7,6 +7,7 @@ import 'package:monekin/core/models/imports/draft.dart';
 import 'documents.dart';
 import 'google_access.dart';
 import 'network.dart';
+import 'ofd_link.dart';
 import 'receipt_parser.dart';
 
 typedef MailJson = Map<String, dynamic>;
@@ -228,12 +229,7 @@ class GmailApi {
     return base64Url.decode(base64Url.normalize(data));
   }
 
-  Future<FinanceDraft> receipt(
-    String id,
-    MailEnvelope envelope,
-    String account,
-  ) async {
-    final data = await full(id);
+  static List<(String, MailJson)> _parts(MailJson data) {
     final parts = <(String, MailJson)>[];
     int nodes = 0;
     void collect(Object? object, int depth) {
@@ -283,6 +279,45 @@ class GmailApi {
       _ => 5,
     };
     parts.sort((a, b) => rank(a.$1).compareTo(rank(b.$1)));
+    return parts;
+  }
+
+  /// Refetch text alternatives on request. Receipt links can contain private
+  /// identifiers, so the review queue stores neither the link nor the body.
+  Future<List<Uri>> linksFor(String id) async {
+    final matches = <Uri>{};
+    var remaining = 2 * 1024 * 1024;
+    for (final (mime, body) in _parts(await full(id)).take(9)) {
+      if (!mime.startsWith('text/') ||
+          (body['size'] as int? ?? 0) > remaining) {
+        continue;
+      }
+      try {
+        final attachment = body['attachmentId'];
+        final bytes = attachment is String
+            ? await _attachment(id, attachment)
+            : _decode(body['data']);
+        remaining -= bytes.length;
+        if (remaining < 0) break;
+        matches.addAll(
+          OfdLink.extract(DocumentInput(bytes, type: mime).decode()),
+        );
+        if (matches.length >= 6) break;
+      } on FormatException {
+        continue;
+      }
+    }
+    return matches.take(6).toList();
+  }
+
+  Future<FinanceDraft> receipt(
+    String id,
+    MailEnvelope envelope,
+    String account,
+  ) async {
+    final data = await full(id);
+    final parts = _parts(data);
+    bool hasLink = false;
     final candidates = <FinanceDraft>[];
     int budget = 16 * 1024 * 1024;
     int attempts = 0;
@@ -317,6 +352,13 @@ class GmailApi {
           source: DraftSource.gmail,
           received: envelope.received,
           accountId: account,
+          onContent: mime.startsWith('text/')
+              ? (value) {
+                  if (!hasLink && OfdLink.extract(value).isNotEmpty) {
+                    hasLink = true;
+                  }
+                }
+              : null,
         );
         for (final d in drafts) {
           // A structured bank/assistant import cannot originate from email.
@@ -332,7 +374,9 @@ class GmailApi {
         }
       }
     }
-    if (candidates.isEmpty) throw const FormatException('unrecognized');
+    if (candidates.isEmpty) {
+      throw FormatException(hasLink ? 'ofd_link' : 'unrecognized');
+    }
     int score(FinanceDraft d) =>
         (d.needsReview ? 0 : 8) +
         (d.fiscal ? 4 : 0) +

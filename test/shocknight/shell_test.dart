@@ -26,6 +26,7 @@ class _Files extends DeviceDocuments {
     DateTime? received,
     String? accountId,
     bool qrOnly = false,
+    void Function(String)? onContent,
   }) async => const ReceiptParser().parse(file.decode(), source: source);
 
   AsyncCallback? received;

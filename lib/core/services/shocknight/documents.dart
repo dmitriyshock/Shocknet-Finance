@@ -199,8 +199,11 @@ class DeviceDocuments {
     DateTime? received,
     String? accountId,
     bool qrOnly = false,
+    void Function(String)? onContent,
   }) async {
     final data = await extract(file, qrOnly: qrOnly);
+    if (data.text.isNotEmpty) onContent?.call(data.text);
+    if (data.qr != null) onContent?.call(data.qr!);
     var text = data.text;
     if (data.qr != null) {
       try {

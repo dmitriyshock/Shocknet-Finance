@@ -2014,7 +2014,7 @@
     "sync_ready": "Connection saved",
     "import_results": "Added {{n}} · Review {{check}} · Skipped {{skip}}",
     "paste": "Paste text",
-    "paste_help": "Receipt details, fiscal QR data or JSON",
+    "paste_help": "Receipt text, a direct receipt link or JSON",
     "photo_receipt": "Photograph a receipt",
     "scan_qr": "Scan receipt QR",
     "scan_help": "Fit the entire square into the photo",
@@ -2388,6 +2388,18 @@
     "refund_selection": "Refund {{amount}}",
     "refund_portions": "Only the portion paid from this account is shown.",
     "refund_limit": "Enter at most {{amount}}",
-    "cash_hint": "This document has several payments."
+    "cash_hint": "This document has several payments.",
+    "ofd_open": "Load receipt from operator",
+    "ofd_found": "Receipt link found",
+    "ofd_pick": "Select a receipt link",
+    "ofd_number": "Receipt {{n}}",
+    "ofd_contact": "Download from {{host}}?",
+    "ofd_notice": "This site will see your IP address and the receipt identifier in the link. Gmail and banking credentials stay on this device. Review the receipt before saving.",
+    "ofd_get": "Download",
+    "ofd_none": "No supported direct link found. You can share the original receipt file instead.",
+    "ofd_failed": "The operator did not return a readable receipt. Open the receipt yourself and share its file or text.",
+    "basket_one": "purchase",
+    "basket_few": "purchases",
+    "basket_many": "purchases"
   }
 }

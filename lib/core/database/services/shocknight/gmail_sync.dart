@@ -78,6 +78,41 @@ class GmailSync {
     senders: row.senders.split('\n'),
   );
 
+  /// Called only from the foreground review menu. Uses the stored mailbox
+  /// binding, never a message id supplied in an external document.
+  Future<({List<Uri> links, String account, DateTime received})> receiptLinks(
+    String reviewId,
+  ) => CloudLock(db).run(() async {
+    final pending = await db.firstRow(
+      "SELECT account_key,message_id FROM sf_imports WHERE id=? AND source='gmail' AND state IN ('review','failed')",
+      [reviewId],
+    );
+    final key = pending?.readNullable<String>('account_key');
+    final id = pending?.readNullable<String>('message_id');
+    if (key == null || !key.startsWith('gmail:') || id == null) {
+      throw const ServiceFailure('cancel');
+    }
+    final row = await links.link(key);
+    if (row == null || row.accountId == null) {
+      throw const ServiceFailure('reauthorize');
+    }
+    final api = _api(
+      await links.open(GoogleService.gmail, key: key, interactive: true),
+    );
+    final envelope = await api.envelope(id);
+    if (!filterFor(row).accepts(envelope, searchHit: true)) {
+      throw const ServiceFailure('permission');
+    }
+    if ((envelope.data['sizeEstimate'] as int? ?? 0) > 24 * 1024 * 1024) {
+      throw const ServiceFailure('too_large');
+    }
+    return (
+      links: await api.linksFor(id),
+      account: row.accountId!,
+      received: envelope.received,
+    );
+  });
+
   Future<MailProgress> refresh(
     String key, {
     bool interactive = false,
@@ -184,11 +219,11 @@ class GmailSync {
             if (subject.isNotEmpty) await record('network', retryable: true);
             rethrow;
           } on FormatException catch (e) {
-            await record(
-              e.message == 'account_date' || e.message == 'account'
-                  ? 'account'
-                  : 'unrecognized',
-            );
+            await record(switch (e.message) {
+              'account_date' || 'account' => 'account',
+              'ofd_link' => 'ofd_link',
+              _ => 'unrecognized',
+            });
           } on http.ClientException {
             if (subject.isNotEmpty) await record('network', retryable: true);
             rethrow;

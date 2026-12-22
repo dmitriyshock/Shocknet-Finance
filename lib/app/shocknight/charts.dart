@@ -24,6 +24,19 @@ Color _segmentColor(FinanceReport report, Slice s) {
   return Palette.hues.last;
 }
 
+String basketLabel(int count) {
+  final s = t.sf;
+  if (LocaleSettings.currentLocale.languageCode != 'ru') {
+    return count == 1 ? s.basket_one : s.basket_many;
+  }
+  if (count % 100 >= 11 && count % 100 <= 14) return s.basket_many;
+  return switch (count % 10) {
+    1 => s.basket_one,
+    2 || 3 || 4 => s.basket_few,
+    _ => s.basket_many,
+  };
+}
+
 class CategoryRing extends StatelessWidget {
   const CategoryRing(
     this.report, {
@@ -85,7 +98,7 @@ class CategoryRing extends StatelessWidget {
                     style: context.heading.copyWith(fontSize: 24),
                   ),
                   Text(
-                    t.sf.purchases,
+                    basketLabel(report.purchases),
                     style: context.caption.copyWith(fontSize: 11),
                   ),
                 ],

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:monekin/core/services/shocknight/documents.dart';
+import 'package:monekin/core/services/shocknight/ofd_link.dart';
 
 import 'cloud_ui.dart';
 import 'components.dart';
@@ -103,6 +104,58 @@ Future<void> receiptMenu(
   }
 }
 
+Future<void> importOfdLink(
+  BuildContext context,
+  AppDB db,
+  List<Uri> links, {
+  required DraftSource source,
+  String? accountId,
+  DateTime? received,
+  String? reviewId,
+  Future<FinanceDraft> Function(Uri)? reader,
+}) async {
+  final safe = links.where(OfdLink.supported).take(6).toList();
+  if (safe.isEmpty) {
+    inform(context, t.sf.ofd_none);
+    return;
+  }
+  final target = safe.length == 1
+      ? safe.single
+      : await choose<Uri>(context, t.sf.ofd_pick, {
+          for (final (i, link) in safe.indexed)
+            link: '${t.sf.ofd_number(n: i + 1)} · ${link.host}',
+        });
+  if (target == null || !context.mounted) return;
+  if (!await confirmAction(
+        context,
+        t.sf.ofd_contact(host: target.host),
+        t.sf.ofd_notice,
+        action: t.sf.ofd_get,
+      ) ||
+      !context.mounted) {
+    return;
+  }
+  try {
+    final draft = await whileBusy(
+      context,
+      t.sf.reading,
+      () =>
+          reader?.call(target) ??
+          OfdLink.download(
+            target,
+            source: source,
+            accountId: accountId,
+            received: received,
+          ),
+    );
+    if (context.mounted) {
+      await enterPayment(context, db, draft: draft, reviewId: reviewId);
+    }
+  } on Exception {
+    if (context.mounted) inform(context, t.sf.ofd_failed);
+  }
+}
+
 Future<void> importReceipt(
   BuildContext context,
   AppDB db,
@@ -110,6 +163,7 @@ Future<void> importReceipt(
   DraftSource source = DraftSource.shared,
   DeviceDocuments files = const DeviceDocuments(),
 }) async {
+  final content = <String>[];
   try {
     final drafts = await whileBusy(
       context,
@@ -118,6 +172,7 @@ Future<void> importReceipt(
         input,
         source: source,
         qrOnly: source == DraftSource.qr,
+        onContent: content.add,
       ),
     );
     if (context.mounted) await previewDrafts(context, db, drafts);
@@ -125,6 +180,11 @@ Future<void> importReceipt(
     if (!context.mounted) return;
     if (e is PlatformException && e.code == 'limit') {
       inform(context, t.sf.too_large);
+      return;
+    }
+    final links = content.expand(OfdLink.extract).toSet().toList();
+    if (links.isNotEmpty) {
+      await importOfdLink(context, db, links, source: source);
       return;
     }
     final manual = await confirmAction(

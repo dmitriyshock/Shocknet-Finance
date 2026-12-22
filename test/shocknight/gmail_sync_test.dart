@@ -149,6 +149,43 @@ void main() {
     await db.close();
   });
 
+  test(
+    'mailbox review rediscovers an OFD link without storing or contacting it',
+    () async {
+      final key = await configure();
+      const url = 'https://check.ofd.ru/Rec/abc12345678';
+      response = (uri) {
+        if (uri.queryParameters['format'] == 'metadata') {
+          return metadata('1', subject: 'Кассовый чек $url');
+        }
+        if (uri.queryParameters['format'] == 'full') {
+          return message('Чек: $url');
+        }
+        return fallback(uri);
+      };
+      final result = await sync.refresh(key, background: true);
+      expect(result.review, 1);
+      expect(result.imported, 0);
+      final entry = (await db.select(db.sfImports).get()).single;
+      expect(entry.reason, 'ofd_link');
+      expect(entry.payload, isNull);
+      expect(entry.subject, isNot(contains('abc12345678')));
+      final found = await sync.receiptLinks(entry.id);
+      expect(found.links, [Uri.parse(url)]);
+      expect(found.account, account);
+      expect(
+        requests.every((r) => r.url.host == 'gmail.googleapis.com'),
+        isTrue,
+      );
+      expect(await db.select(db.transactions).get(), isEmpty);
+      await db.customStatement("UPDATE sf_imports SET state='ignored'");
+      await expectLater(
+        sync.receiptLinks(entry.id),
+        throwsA(isA<ServiceFailure>()),
+      );
+    },
+  );
+
   test('Account-scoped initial scan and incremental history never reread a saved body', () async {
     final key = await configure(
       filter: MailFilter(
