@@ -9,15 +9,24 @@ import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 import 'components.dart';
 import 'suggestion_sheet.dart';
 
+part 'split_editor.dart';
+
 Future<FinanceDraft?> editDraft(
   BuildContext context,
   AppDB db, {
   FinanceDraft? draft,
   bool existing = false,
   bool receipt = false,
+  int? refundLimit,
 }) => sheet<FinanceDraft>(
   context,
-  (ctx) => EntryEditor(db, draft: draft, existing: existing, receipt: receipt),
+  (ctx) => EntryEditor(
+    db,
+    draft: draft,
+    existing: existing,
+    receipt: receipt,
+    refundLimit: refundLimit,
+  ),
 );
 
 Future<ImportResult?> approveDraft(
@@ -123,6 +132,7 @@ Future<bool> enterPayment(
   String? tx,
   String? reviewId,
   bool receipt = false,
+  int? refundLimit,
 }) async {
   try {
     final initial = tx == null ? draft : await LedgerService(db).draftFor(tx);
@@ -133,6 +143,7 @@ Future<bool> enterPayment(
       draft: initial,
       existing: tx != null,
       receipt: receipt,
+      refundLimit: refundLimit,
     );
     if (value == null || !context.mounted) return false;
     if (tx != null) {
@@ -255,10 +266,12 @@ class EntryEditor extends StatefulWidget {
     this.draft,
     this.existing = false,
     this.receipt = false,
+    this.refundLimit,
   });
   final AppDB db;
   final FinanceDraft? draft;
   final bool existing, receipt;
+  final int? refundLimit;
   @override
   State<EntryEditor> createState() => _EntryEditorState();
 }
@@ -267,13 +280,13 @@ class _EntryEditorState extends State<EntryEditor> {
   late FinanceDraft current;
   final title = TextEditingController(),
       amount = TextEditingController(),
-      note = TextEditingController(),
-      portion = TextEditingController();
+      note = TextEditingController();
   Map<String, String> accounts = {};
   Map<String, CategoryInfo> cats = {};
   late CategoryMatcher matcher;
-  bool loaded = false, manualCategory = false, expanded = false, split = false;
-  String? error, second;
+  bool loaded = false, manualCategory = false, expanded = false;
+  bool get split => current.payments.length > 1;
+  String? error;
   bool get transfer => current.kind == FlowKind.transfer;
   bool get expense => current.kind == FlowKind.expense;
   bool get locked =>
@@ -305,46 +318,46 @@ class _EntryEditorState extends State<EntryEditor> {
         current.oneOff ||
         current.subscription ||
         current.payments.isNotEmpty;
-    split = current.payments.length > 1;
-    if (split) {
-      second = current.payments.last.accountId;
-      portion.text = rawAmount(current.payments.first.amountMinor);
+    if (current.payments.isNotEmpty) {
+      current = current.copyWith(
+        accountId: current.payments.first.accountId,
+        payments: split ? current.payments : [],
+      );
     }
     _load();
   }
 
+  int request = 0;
   Future<void> _load() async {
+    final attempt = ++request;
     try {
-      final balances = await AnalyticsService(widget.db)
-          .balances(DateTime.now().add(const Duration(seconds: 1)));
+      final choices = await LedgerService(widget.db)
+          .eligibleAccounts(current.date, transfer: transfer);
       final categories = await AnalyticsService(widget.db).categoryMap();
       final rules = await CategoryMatcher.load(widget.db);
-      if (!mounted) return;
+      if (!mounted || request != attempt) return;
       setState(() {
-        accounts = {
-          for (final a in balances)
-            if (transfer || !a.saving) a.id: a.name,
-        };
+        accounts = choices;
         matcher = rules;
         cats = categories;
         current = current.copyWith(
-          accountId: accounts.containsKey(current.accountId)
-              ? current.accountId
-              : accounts.keys
-                    .where((id) => id != current.destinationId)
-                    .firstOrNull,
+          accountId:
+              current.accountId ??
+              accounts.keys
+                  .where((id) => id != current.destinationId)
+                  .firstOrNull,
           categoryId: current.categoryId ?? matcher.suggest(current),
         );
         loaded = true;
       });
     } catch (_) {
-      if (mounted) setState(() => error = t.sf.error);
+      if (mounted && attempt == request) setState(() => error = t.sf.error);
     }
   }
 
   @override
   void dispose() {
-    for (final c in [title, amount, note, portion]) {
+    for (final c in [title, amount, note]) {
       c.dispose();
     }
     super.dispose();
@@ -402,6 +415,7 @@ class _EntryEditorState extends State<EntryEditor> {
         ),
       ),
     );
+    await _load();
   }
 
   Future<void> _pickTime() async {
@@ -424,41 +438,58 @@ class _EntryEditorState extends State<EntryEditor> {
     );
   }
 
-  Future<void> _selectAccount({
-    bool destination = false,
-    bool other = false,
-  }) async {
-    final value = await choose<String>(
-      context,
-      t.sf.account,
-      {
-        for (final entry in accounts.entries)
-          if (!(destination || other) || entry.key != current.accountId)
-            entry.key: entry.value,
-      },
-      selected: destination
-          ? current.destinationId
-          : other
-          ? second
-          : current.accountId,
-    );
+  Future<void> _selectAccount({bool destination = false}) async {
+    if (split) {
+      await _split();
+      return;
+    }
+    final value = await choose<String>(context, t.sf.account, {
+      for (final entry in accounts.entries)
+        if (!destination || entry.key != current.accountId)
+          entry.key: entry.value,
+    }, selected: destination ? current.destinationId : current.accountId);
     if (value == null || !mounted) return;
     setState(() {
-      if (other) {
-        second = value;
-        return;
-      }
       if (destination) {
         current = current.copyWith(destinationId: value);
-        return;
+      } else {
+        current = current.copyWith(
+          accountId: value,
+          destinationId: current.destinationId == value
+              ? null
+              : current.destinationId,
+        );
       }
+    });
+  }
+
+  Future<void> _split() async {
+    int total = 0;
+    try {
+      total = MinorUnits.parse(amount.text);
+    } on FormatException {
+      total = 0;
+    }
+    if (total < 2) {
+      setState(() => error = t.sf.split_first);
+      return;
+    }
+    final result = await sheet<List<Payment>>(
+      context,
+      (_) => SplitEditor(
+        accounts: accounts,
+        total: total,
+        first: current.accountId,
+        initial: current.payments,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      error = null;
       current = current.copyWith(
-        accountId: value,
-        destinationId: current.destinationId == value
-            ? null
-            : current.destinationId,
+        accountId: result.firstOrNull?.accountId ?? current.accountId,
+        payments: result,
       );
-      if (second == value) second = null;
     });
   }
 
@@ -495,8 +526,18 @@ class _EntryEditorState extends State<EntryEditor> {
 
   void _submit() {
     try {
-      if (current.accountId == null) throw const FormatException('account');
+      if (!accounts.containsKey(current.accountId) ||
+          (transfer && !accounts.containsKey(current.destinationId))) {
+        throw const FormatException('account');
+      }
       final total = MinorUnits.parse(amount.text);
+      final limit = widget.refundLimit;
+      if (limit != null && total > limit) {
+        setState(
+          () => error = t.sf.refund_limit(amount: MinorUnits.rub(limit)),
+        );
+        return;
+      }
       final value = current.copyWith(
         merchant: title.text.trim().isNotEmpty
             ? title.text.trim()
@@ -507,14 +548,10 @@ class _EntryEditorState extends State<EntryEditor> {
         notes: note.text.trim().isEmpty ? null : note.text.trim(),
         needsReview: false,
         date: current.date.toLocal(),
-        payments: split
-            ? [
-                Payment(current.accountId!, MinorUnits.parse(portion.text)),
-                Payment(second ?? '', total - MinorUnits.parse(portion.text)),
-              ]
-            : [],
       );
-      if (split && second == null) throw const FormatException('payments');
+      if (value.payments.any((p) => !accounts.containsKey(p.accountId))) {
+        throw const FormatException('payments');
+      }
       value.validate(confirmed: true);
       Navigator.pop(context, value);
     } catch (e) {
@@ -537,17 +574,26 @@ class _EntryEditorState extends State<EntryEditor> {
         Icons.account_balance_wallet_outlined,
         t.sf.accounts,
         t.sf.select_account,
-        action: FilledButton(
-          onPressed: () {
-            Navigator.pop(context);
-            RouteUtils.pushRoute(const AllAccountsPage());
-          },
-          child: Text(t.sf.accounts),
+        action: Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton(
+              onPressed: _pickDate,
+              child: Text(dateLabel(current.date, year: true)),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(context);
+                RouteUtils.pushRoute(const AllAccountsPage());
+              },
+              child: Text(t.sf.accounts),
+            ),
+          ],
         ),
       );
     }
     final category = cats[current.categoryId];
-    final types = widget.existing
+    final types = widget.existing || current.refundOf != null
         ? [current.kind]
         : current.hasReceipt
         ? [FlowKind.expense, FlowKind.refund]
@@ -614,6 +660,16 @@ class _EntryEditorState extends State<EntryEditor> {
                       big: true,
                       locked: locked,
                     ),
+                    if (widget.refundLimit != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          t.sf.refund_limit(
+                            amount: MinorUnits.rub(widget.refundLimit!),
+                          ),
+                          style: context.caption,
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: title,
@@ -686,9 +742,23 @@ class _EntryEditorState extends State<EntryEditor> {
                       ),
                     SettingRow(
                       Icons.account_balance_wallet_outlined,
-                      accounts[current.accountId] ?? t.sf.account,
+                      split
+                          ? t.sf.split_setup
+                          : accounts[current.accountId] ??
+                                (current.accountId == null
+                                    ? t.sf.account
+                                    : t.sf.split_unavailable),
                       () => _selectAccount(),
-                      detail: transfer ? t.sf.account_from : null,
+                      detail: split
+                          ? current.payments
+                                .map(
+                                  (p) =>
+                                      '${accounts[p.accountId] ?? t.sf.split_unavailable} · ${MinorUnits.rub(p.amountMinor)}',
+                                )
+                                .join('\n')
+                          : transfer
+                          ? t.sf.account_from
+                          : null,
                     ),
                     if (transfer)
                       SettingRow(
@@ -794,25 +864,14 @@ class _EntryEditorState extends State<EntryEditor> {
                         ),
                       if (current.hasReceipt &&
                           accounts.length >= 2 &&
-                          !widget.existing) ...[
-                        SwitchListTile.adaptive(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(t.sf.split),
-                          value: split,
-                          onChanged: (v) => setState(() => split = v),
+                          !widget.existing &&
+                          current.refundOf == null &&
+                          !split)
+                        SettingRow(
+                          Icons.call_split_rounded,
+                          t.sf.split,
+                          _split,
                         ),
-                        if (split) ...[
-                          NumberBox(
-                            portion,
-                            accounts[current.accountId] ?? t.sf.amount,
-                          ),
-                          SettingRow(
-                            Icons.call_split_rounded,
-                            accounts[second] ?? t.sf.account,
-                            () => _selectAccount(other: true),
-                          ),
-                        ],
-                      ],
                       const SizedBox(height: 6),
                       TextField(
                         controller: note,

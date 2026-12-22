@@ -122,7 +122,7 @@ class Deduplication {
     final candidates = await db.rows(
       '''
       SELECT t.id,t.accountID,t.title,t.notes,t.date,t.receivingAccountID,
-        l.receipt_id,l.source,l.merchant,l.inn,r.fn,r.fd,r.fp,
+        l.receipt_id,l.refund_of,l.source,l.merchant,l.inn,r.fn,r.fd,r.fp,
         EXISTS(SELECT 1 FROM sf_claims s WHERE s.tx=t.id AND s.fingerprint LIKE 'bank:%') AS bank_seen
       FROM transactions t JOIN accounts a ON a.id=t.accountID
       LEFT JOIN sf_ledger l ON l.tx=t.id
@@ -141,6 +141,11 @@ class Deduplication {
     final matches = <({String id, double score, bool attach})>[];
     for (final row in candidates) {
       if (differentFiscal(d, row)) continue;
+      if (d.refundOf != null &&
+          row.data['refund_of'] != null &&
+          row.data['refund_of'] != d.refundOf) {
+        continue;
+      }
       if (d.kind == FlowKind.transfer &&
           (row.data['receivingAccountID'] != d.destinationId ||
               row.data['accountID'] != account)) {

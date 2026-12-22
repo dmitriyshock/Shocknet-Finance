@@ -2372,6 +2372,22 @@
     "about_issue": "Report a problem",
     "about_issue_detail": "Remove any receipts, keys and personal information before submitting.",
     "about_credits": "Original project and authors",
-    "link_error": "Could not open the link"
+    "link_error": "Could not open the link",
+    "split_setup": "Payment amounts",
+    "split_note": "Choose each account only once. The last amount is calculated automatically.",
+    "split_more": "Another account",
+    "split_last": "Remaining payment",
+    "split_first": "Enter the total first",
+    "split_single": "Pay from one account",
+    "split_unavailable": "Account unavailable. Choose a different one.",
+    "refund_part": "Which payment should be refunded?",
+    "refund_for": "Remaining to refund",
+    "refund_goods": "Returned items",
+    "refund_goods_hint": "Select the goods or adjust the amount on the next screen. Without a selection the refund is distributed in proportion to the outstanding amounts.",
+    "refund_by_amount": "Enter an amount",
+    "refund_selection": "Refund {{amount}}",
+    "refund_portions": "Only the portion paid from this account is shown.",
+    "refund_limit": "Enter at most {{amount}}",
+    "cash_hint": "This document has several payments."
   }
 }

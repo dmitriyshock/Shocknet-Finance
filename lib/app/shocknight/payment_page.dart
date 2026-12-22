@@ -1,6 +1,7 @@
 import 'package:monekin/app/transactions/details/transaction_details.page.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_links.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
+import 'package:monekin/core/database/services/shocknight/payment_allocations.dart';
 import 'package:monekin/core/database/services/transaction/transaction_service.dart';
 import 'package:monekin/core/database/services/user-setting/private_mode_service.dart';
 
@@ -113,34 +114,69 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   Future<void> _refund(FinanceDraft d) async {
-    final prior = (await widget.db.firstRow(
-      '''
-      SELECT COALESCE(SUM(t.valueMinor),0) AS v
-      FROM transactions t JOIN sf_ledger l ON l.tx=t.id WHERE l.refund_of=?
-    ''',
-      [widget.tx],
-    ))!.read<int>('v');
-    if (!mounted) return;
-    if (prior >= d.totalMinor) {
-      inform(context, t.sf.refund_max);
-      return;
+    try {
+      final options = await PaymentAllocations.refundable(widget.db, widget.tx);
+      if (!mounted) return;
+      if (options.isEmpty) {
+        inform(context, t.sf.refund_max);
+        return;
+      }
+      final tx = options.length == 1
+          ? options.single.tx
+          : await choose<String>(context, t.sf.refund_part, {
+              for (final o in options)
+                o.tx: '${o.name} · ${MinorUnits.rub(o.available)}',
+            });
+      if (tx == null || !mounted) return;
+      final option = options.firstWhere((o) => o.tx == tx);
+      final selected = option.lines.isEmpty
+          ? <ProjectedItem>[]
+          : await sheet<List<ProjectedItem>>(
+              context,
+              (_) => _RefundGoods(option, split: d.payments.length > 1),
+            );
+      if (selected == null || !mounted) return;
+      final amount = selected.isEmpty
+          ? option.available
+          : MinorUnits.sum(selected.map((p) => p.amount));
+      final items = <LineItem>[
+        for (final p in selected)
+          LineItem(
+            name: p.item.name,
+            normalizedName: p.item.normalized,
+            totalMinor: p.amount,
+            categoryId: p.item.categoryId,
+            quantityMicros: p.amount == p.item.allocatedMinor
+                ? p.item.qtyMicros
+                : null,
+            unit: p.item.unit,
+            priceMinor: p.item.unitMinor,
+          ),
+      ];
+      await enterPayment(
+        context,
+        widget.db,
+        refundLimit: option.available,
+        draft: FinanceDraft(
+          merchant: d.merchant,
+          totalMinor: amount,
+          date: DateTime.now(),
+          accountId: option.accountId,
+          source: DraftSource.manual,
+          kind: FlowKind.refund,
+          refundOf: option.tx,
+          categoryId: items.length == 1
+              ? items.single.categoryId
+              : d.categoryId,
+          oneOff: d.oneOff,
+          items: items,
+          receipt: items.isNotEmpty,
+        ),
+      );
+      refresh();
+    } catch (e) {
+      if (mounted) inform(context, reasonFor(e));
     }
-    await enterPayment(
-      context,
-      widget.db,
-      draft: FinanceDraft(
-        merchant: d.merchant,
-        totalMinor: d.totalMinor - prior,
-        date: DateTime.now(),
-        accountId: d.accountId,
-        source: DraftSource.manual,
-        kind: FlowKind.refund,
-        refundOf: widget.tx,
-        categoryId: d.categoryId,
-        oneOff: d.oneOff,
-      ),
-    );
-    refresh();
   }
 
   @override
@@ -301,7 +337,7 @@ class _PaymentPageState extends State<PaymentPage> {
                 ),
               ),
             ],
-            if (!split && d.kind == FlowKind.expense) ...[
+            if (d.kind == FlowKind.expense) ...[
               const SizedBox(height: 18),
               OutlinedButton.icon(
                 onPressed: () => _refund(d),
@@ -354,4 +390,85 @@ class MovementsPage extends StatelessWidget {
       },
     ),
   );
+}
+
+class _RefundGoods extends StatefulWidget {
+  const _RefundGoods(this.option, {required this.split});
+  final RefundOption option;
+  final bool split;
+
+  @override
+  State<_RefundGoods> createState() => _RefundGoodsState();
+}
+
+class _RefundGoodsState extends State<_RefundGoods> {
+  final ids = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final s = t.sf;
+    final rows = widget.option.lines;
+    final selected = rows.where((line) => ids.contains(line.item.id)).toList();
+    final total = MinorUnits.sum(selected.map((e) => e.amount));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.refund_goods, style: context.heading.copyWith(fontSize: 21)),
+          const SizedBox(height: 8),
+          Text(
+            '${widget.option.name} · ${MinorUnits.rub(widget.option.available)}',
+            style: context.subhead,
+          ),
+          const SizedBox(height: 6),
+          Flexible(
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: rows.length + 1,
+              itemBuilder: (ctx, i) {
+                if (i == 0) {
+                  return Text(
+                    [
+                      if (widget.split) s.refund_portions,
+                      s.refund_goods_hint,
+                    ].join(' '),
+                    style: context.caption,
+                  );
+                }
+                final entry = rows[i - 1];
+                final item = entry.item;
+                return CheckboxListTile(
+                  value: ids.contains(item.id),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(item.name),
+                  subtitle: Text(
+                    MinorUnits.rub(entry.amount),
+                    style: context.caption,
+                  ),
+                  onChanged: (v) => setState(() {
+                    if (v == true) {
+                      ids.add(item.id);
+                    } else {
+                      ids.remove(item.id);
+                    }
+                  }),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, selected),
+            child: Text(
+              selected.isEmpty
+                  ? s.refund_by_amount
+                  : s.refund_selection(amount: MinorUnits.rub(total)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

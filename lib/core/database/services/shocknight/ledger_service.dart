@@ -80,6 +80,30 @@ class LedgerService {
     return account.read<String>('id');
   }
 
+  /// Inclusive civil dates match the posting rules, including the final
+  /// calendar day of an account closed after a historical purchase.
+  Future<Map<String, String>> eligibleAccounts(
+    DateTime date, {
+    bool transfer = false,
+  }) async {
+    final day = date.toLocal();
+    final rows = await db.rows(
+      '''
+      SELECT id,name FROM accounts WHERE type='money' AND currencyId='RUB'
+        AND (? OR isSaving=0) AND date<? AND (closingDate IS NULL OR closingDate>=?)
+      ORDER BY displayOrder,name
+    ''',
+      [
+        transfer,
+        DateTime(day.year, day.month, day.day + 1),
+        DateTime(day.year, day.month, day.day),
+      ],
+    );
+    return {
+      for (final row in rows) row.read<String>('id'): row.read<String>('name'),
+    };
+  }
+
   Future<void> _validateAccount(
     String id,
     DateTime date, {

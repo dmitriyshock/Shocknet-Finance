@@ -1,6 +1,5 @@
 import 'package:drift/drift.dart';
 import 'package:monekin/core/database/app_db.dart';
-import 'package:monekin/core/models/imports/draft.dart';
 
 import 'queries.dart';
 
@@ -100,8 +99,9 @@ class PaymentAllocations {
       final expected = MinorUnits.sum(
         e.value.map((p) => p.read<int>('amount')),
       );
-      if (expected != MinorUnits.sum(left))
+      if (expected != MinorUnits.sum(left)) {
         throw const FormatException('integrity');
+      }
       for (final payment in e.value) {
         final amounts = e.value.length == 1
             ? left.toList()
@@ -132,8 +132,9 @@ class PaymentAllocations {
         requested -= applied;
       }
     }
-    if (requested < 0 || requested > MinorUnits.sum(remaining))
+    if (requested < 0 || requested > MinorUnits.sum(remaining)) {
       throw const FormatException('refund_excess');
+    }
     final rest = MinorUnits.allocate(requested, remaining);
     if (details.isEmpty) {
       // These amounts are a reporting projection only. Never write inferred
