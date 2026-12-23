@@ -267,6 +267,7 @@ class MaterialAppContainer extends StatelessWidget {
           ),
           themeMode: themeMode,
           navigatorKey: rootNavigatorKey,
+          onNavigationNotification: RouteUtils.onNavigationNotification,
           navigatorObservers: [MainLayoutNavObserver()],
           builder: (context, child) {
             SystemChrome.setSystemUIOverlayStyle(
