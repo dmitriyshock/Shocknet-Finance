@@ -271,6 +271,94 @@ void main() {
     expect(await count('sf_items'), 2);
     expect(await count('transactions'), 2);
   });
+  test('Unverified matches cannot register file or message claims on existing receipts', () async {
+    final existing = await ledger.save(receipt.copyWith(items: const []));
+    final priorClaims = await count('sf_claims');
+    final later = receipt.copyWith(
+      needsReview: true,
+      messageId: 'review_me',
+      fileHash: 'a' * 64,
+    );
+    final decision = await ledger.save(later);
+    expect(decision.state, ImportState.review);
+    expect(decision.tx, existing.tx);
+    expect(await count('sf_claims'), priorClaims);
+    expect(await count('sf_items'), 0);
+    final review = await db.firstRow(
+      "SELECT id FROM sf_imports WHERE state='review'",
+    );
+    final confirmed = await ledger.save(
+      later,
+      confirmed: true,
+      reviewId: review!.read('id'),
+    );
+    expect(confirmed.state, ImportState.linked);
+    expect(await count('sf_claims'), priorClaims + 2);
+    expect(await count('sf_items'), 2);
+    expect(await count('transactions'), 1);
+  });
+
+  test(
+    'An exact file match cannot join conflicting partial fiscal fields',
+    () async {
+      final original = receipt.copyWith(
+        fn: '123456789',
+        fd: null,
+        fp: null,
+        items: const [],
+        fileHash: 'b' * 64,
+      );
+      final existing = await ledger.save(original);
+      final conflict = await ledger.save(
+        receipt.copyWith(
+          messageId: 'second',
+          fn: '987654321',
+          fileHash: 'b' * 64,
+        ),
+      );
+      expect(conflict.state, ImportState.review);
+      expect((await db.select(db.sfReceipts).getSingle()).fd, isNull);
+      expect(await count('sf_items'), 0);
+      final extra = await ledger.save(
+        receipt.copyWith(
+          messageId: 'third',
+          fileHash: 'b' * 64,
+          items: const [],
+        ),
+      );
+      expect(extra.state, ImportState.linked);
+      expect(extra.tx, existing.tx);
+      expect((await db.select(db.sfReceipts).getSingle()).fp, '732');
+      expect(await count('transactions'), 1);
+    },
+  );
+
+  test('A prior day-only movement at midnight does not silently capture an early receipt', () async {
+    final midnight = DateTime(2026, 1, 21);
+    final existing = await ledger.save(
+      bank.copyWith(date: midnight, dateOnly: true),
+    );
+    final result = await ledger.save(
+      receipt.copyWith(date: midnight.add(const Duration(minutes: 3))),
+    );
+    expect(result.state, ImportState.review);
+    expect(result.tx, existing.tx);
+    expect(await count('transactions'), 1);
+    expect(await count('sf_items'), 0);
+  });
+
+  test(
+    'A contradictory seller tax ID stays out of an existing fiscal document',
+    () async {
+      await ledger.save(receipt);
+      final next = await ledger.save(
+        receipt.copyWith(messageId: 'wrongSeller', inn: '0987654321'),
+      );
+      expect(next.state, ImportState.review);
+      expect((await db.select(db.sfReceipts).getSingle()).inn, '1234567890');
+      expect(await count('transactions'), 1);
+    },
+  );
   test('inconsistent strong evidence never overwrites a payment', () async {
     await ledger.save(receipt);
     final altered = receipt.copyWith(totalMinor: 120000, messageId: 'other');

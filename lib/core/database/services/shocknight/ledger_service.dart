@@ -184,11 +184,15 @@ class LedgerService {
     if (check.type == MatchType.conflict) {
       return review(check.reason!, check.tx);
     }
+    // Even an exact match cannot give an unverified email authority
+    // to attach a new file, message or fiscal claim to an existing payment.
+    if (!confirmed && (d.needsReview || d.ambiguousTotal)) {
+      return review(d.ambiguousTotal ? 'amount' : 'uncertain', check.tx);
+    }
     if (check.type == MatchType.identical) {
       final tx = check.tx!;
       final upgraded =
           !d.ambiguousTotal &&
-          (!d.needsReview || confirmed) &&
           await _enrich(tx, d, batch, confirmed, onlyMatching: true);
       await _claim(d, account, tx, batch);
       await _history(
@@ -204,9 +208,6 @@ class LedgerService {
         tx: tx,
         reason: upgraded ? 'enriched' : check.reason,
       );
-    }
-    if (!confirmed && (d.needsReview || d.ambiguousTotal)) {
-      return review(d.ambiguousTotal ? 'amount' : 'uncertain', check.tx);
     }
     if (d.categoryId == null && d.kind != FlowKind.transfer) {
       return review('category');
@@ -256,7 +257,7 @@ class LedgerService {
       if (payments.length != 1) return review('split', target);
       final canLink = await db.firstRow(
         '''
-        SELECT t.id,l.receipt_id,r.fn,r.fd,r.fp FROM transactions t
+        SELECT t.id,l.receipt_id,r.fn,r.fd,r.fp,COALESCE(r.inn,l.inn) AS inn FROM transactions t
         LEFT JOIN sf_ledger l ON l.tx=t.id
         LEFT JOIN sf_receipts r ON r.id=l.receipt_id
         JOIN accounts a ON a.id=t.accountID
@@ -265,7 +266,10 @@ class LedgerService {
       ''',
         [target, d.signedMinor, Deduplication.dbKind(d.kind)],
       );
-      if (canLink == null || Deduplication.differentFiscal(d, canLink)) {
+      if (canLink != null && Deduplication.conflictingFields(d, canLink)) {
+        return review('conflicting_ids', target);
+      }
+      if (canLink == null) {
         throw const FormatException('link');
       }
       await _enrich(target, d, batch, confirmed);
@@ -441,14 +445,14 @@ class LedgerService {
     if (!d.hasReceipt) return false;
     final row = await db.firstRow(
       '''
-      SELECT l.receipt_id,r.total_minor,r.fn,r.fd,r.fp,
+      SELECT l.receipt_id,r.total_minor,r.fn,r.fd,r.fp,COALESCE(r.inn,l.inn) AS inn,
         EXISTS(SELECT 1 FROM sf_items i WHERE i.receipt_id=l.receipt_id) AS detailed
       FROM transactions t LEFT JOIN sf_ledger l ON l.tx=t.id
       LEFT JOIN sf_receipts r ON r.id=l.receipt_id WHERE t.id=?
     ''',
       [tx],
     );
-    if (row == null || Deduplication.differentFiscal(d, row)) {
+    if (row == null || Deduplication.conflictingFields(d, row)) {
       throw const FormatException('link');
     }
     final receiptId = row.readNullable<String>('receipt_id');
@@ -469,7 +473,8 @@ class LedgerService {
       return false;
     }
     final newItems = row.data['detailed'] == 0 && d.items.isNotEmpty;
-    final newId = d.fiscal && row.data['fn'] == null;
+    final newId =
+        d.fiscal && ['fn', 'fd', 'fp'].any((field) => row.data[field] == null);
     if (newItems || newId) {
       await db.writeSql(
         db.sfReceipts,

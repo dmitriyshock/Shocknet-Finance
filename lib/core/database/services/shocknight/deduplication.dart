@@ -108,7 +108,7 @@ class Deduplication {
       ''';
       final hits = await db.rows(
         '''
-        SELECT t.id,t.valueMinor,t.type,t.accountID,l.receipt_id,r.total_minor,r.fn,r.fd,r.fp
+        SELECT t.id,t.valueMinor,t.type,t.accountID,l.receipt_id,r.total_minor,r.fn,r.fd,r.fp,r.inn
         FROM transactions t LEFT JOIN sf_ledger l ON l.tx=t.id
         LEFT JOIN sf_receipts r ON r.id=l.receipt_id
         WHERE t.id IN (SELECT tx FROM sf_claims WHERE fingerprint IN ($marks)
@@ -133,7 +133,7 @@ class Deduplication {
                 ? row.data['total_minor'] == d.totalMinor &&
                       (amount < 0) == (d.signedMinor < 0)
                 : amount == d.signedMinor) &&
-            !differentFiscal(d, row);
+            !conflictingFields(d, row);
         return (
           type: consistent ? MatchType.identical : MatchType.conflict,
           tx: tx,
@@ -193,7 +193,11 @@ class Deduplication {
         (row.data['merchant'] ?? row.data['title'] ?? row.data['notes'] ?? '')
             as String,
       );
-      final withinMinutes = !d.dateOnly && seconds <= 300;
+      // A date-only statement imports at midnight. Older databases cannot
+      // distinguish this from a true 00:00:00 movement. Let the owner verify
+      // either case instead of linking a late-night payment automatically.
+      final hasTime = prior.hour != 0 || prior.minute != 0 || prior.second != 0;
+      final withinMinutes = !d.dateOnly && hasTime && seconds <= 300;
       final isBankToReceipt =
           d.hasReceipt &&
           row.data['receipt_id'] == null &&
@@ -239,14 +243,28 @@ class Deduplication {
     );
   }
 
+  static bool _contradiction(FinanceDraft d, QueryRow row) =>
+      (d.fn != null && row.data['fn'] != null && row.data['fn'] != d.fn) ||
+      (d.fd != null &&
+          row.data['fd'] != null &&
+          !sameFiscalNumber(row.readNullable('fd'), d.fd)) ||
+      (d.fp != null &&
+          row.data['fp'] != null &&
+          !sameFiscalNumber(row.readNullable('fp'), d.fp));
+
+  // Distinct complete fiscal documents establish different purchases.
+  // An incomplete ID is not proof of a separate purchase, but conflicting
+  // individual fields must never be merged or registered as new claims.
   static bool differentFiscal(FinanceDraft d, QueryRow row) =>
       d.fiscal &&
       row.data['fn'] != null &&
       row.data['fd'] != null &&
       row.data['fp'] != null &&
-      !(row.data['fn'] == d.fn &&
-          sameFiscalNumber(row.readNullable('fd'), d.fd) &&
-          sameFiscalNumber(row.readNullable('fp'), d.fp));
+      _contradiction(d, row);
+
+  static bool conflictingFields(FinanceDraft d, QueryRow row) =>
+      _contradiction(d, row) ||
+      (d.inn != null && row.data['inn'] != null && row.data['inn'] != d.inn);
 
   static String dbKind(FlowKind kind) => switch (kind) {
     FlowKind.transfer => 'T',
