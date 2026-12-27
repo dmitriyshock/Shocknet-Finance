@@ -78,7 +78,12 @@ def check_import(name, amount, merchant):
     assert amount in labels, "Receipt amount is missing or different"
     assert merchant in labels, "Receipt seller is missing or incorrect"
     screen("preview-" + Path(name).stem)
-    tap("Закрыть")
+    # The drag handle also exposes a close action for accessibility. A
+    # pointer tap on its centre does nothing. Use the actual toolbar button.
+    panel = find("Детали чека", exact=True)
+    button = next(n for n in panel.iter("node") if text(n) == "Закрыть"
+                  and n.get("clickable") == "true")
+    touch(button)
     find("Задайте начальный баланс")
     print(f"{name} opened in the editor with the expected seller and exact amount", flush=True)
 
