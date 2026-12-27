@@ -29,7 +29,9 @@ def wait_for(predicate, purpose, timeout=30):
         try:
             nodes = list(tree().iter("node"))
             found = predicate(nodes)
-            if found:
+            # ElementTree leaves have no children and evaluate to False.
+            # Visible Android buttons and file titles are frequently leaves.
+            if found is not None:
                 return found
         except subprocess.SubprocessError:
             pass
@@ -47,6 +49,7 @@ def install_fixture(name):
 def choose_file(name):
     def item(nodes):
         return next((n for n in nodes if name in text(n) and
+                     n.get("resource-id", "").endswith("/title") and
                      n.get("package", "").endswith("documentsui")), None)
 
     def root_or_file(nodes):
