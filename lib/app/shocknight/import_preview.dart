@@ -67,7 +67,7 @@ class _ImportPreviewState extends State<ImportPreview> {
   late final drafts = widget.drafts.toList();
   late final selected = <int>{
     for (final (i, d) in drafts.indexed)
-      if (valid(d) && !(d.source == DraftSource.bank && d.needsReview)) i,
+      if (valid(d) && !d.needsReview && !d.ambiguousTotal) i,
   };
   Map<String, CategoryInfo> categories = {};
   Map<String, String> accounts = {};
@@ -129,7 +129,9 @@ class _ImportPreviewState extends State<ImportPreview> {
       for (int i = 0; i < drafts.length; i++)
         if (selected.contains(i)) drafts[i],
     ];
-    final mismatched = items.where((d) => d.ambiguousTotal).length;
+    final mismatched = items
+        .where((d) => d.ambiguousTotal || d.needsReview)
+        .length;
     if (mismatched > 0 &&
         !await confirmAction(
           context,
@@ -178,6 +180,19 @@ class _ImportPreviewState extends State<ImportPreview> {
                             ),
                           ),
                         Text(t.sf.review_batch, style: ctx.caption),
+                        if (widget.warning == null &&
+                            drafts.any(
+                              (d) => d.needsReview || d.ambiguousTotal,
+                            ))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              t.sf.pending_review,
+                              style: ctx.caption.copyWith(
+                                color: ctx.tones.tertiary,
+                              ),
+                            ),
+                          ),
                         Row(
                           children: [
                             Expanded(

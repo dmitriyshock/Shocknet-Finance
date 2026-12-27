@@ -848,6 +848,10 @@ class LedgerService {
     if (d.hasReceipt != before.hasReceipt ||
         d.kind != before.kind ||
         d.refundOf != before.refundOf ||
+        d.inn != before.inn ||
+        d.fn != before.fn ||
+        d.fd != before.fd ||
+        d.fp != before.fp ||
         ((before.fiscal ||
                 before.source == DraftSource.bank ||
                 before.refundOf != null) &&

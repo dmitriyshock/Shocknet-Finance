@@ -9,6 +9,7 @@ import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 import 'components.dart';
 import 'suggestion_sheet.dart';
 
+part 'receipt_fields.dart';
 part 'split_editor.dart';
 
 Future<FinanceDraft?> editDraft(
@@ -396,6 +397,14 @@ class _EntryEditorState extends State<EntryEditor> {
     }
   }
 
+  Future<void> _receiptFields() async {
+    final updated = await sheet<FinanceDraft>(
+      context,
+      (_) => _ReceiptFields(current, existing: widget.existing),
+    );
+    if (updated != null && mounted) setState(() => current = updated);
+  }
+
   Future<void> _pickDate() async {
     final d = await showDatePicker(
       context: context,
@@ -635,6 +644,30 @@ class _EntryEditorState extends State<EntryEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (current.hasReceipt && current.needsReview)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Panel(
+                          padding: const EdgeInsets.all(12),
+                          onTap: _receiptFields,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.fact_check_outlined,
+                                color: context.tones.tertiary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  t.sf.review_receipt,
+                                  style: context.caption,
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right_rounded, size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (types.length > 1) ...[
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -790,11 +823,31 @@ class _EntryEditorState extends State<EntryEditor> {
                       ],
                     ),
                     if (current.hasReceipt) ...[
+                      SettingRow(
+                        Icons.receipt_long_outlined,
+                        t.sf.receipt_fields,
+                        _receiptFields,
+                        detail:
+                            current.fd == null &&
+                                current.paymentMethod == null &&
+                                current.discountMinor == 0
+                            ? null
+                            : [
+                                if (current.fd != null)
+                                  '${t.sf.fd} ${current.fd}',
+                                if (current.paymentMethod != null)
+                                  current.paymentMethod!,
+                                if (current.discountMinor > 0)
+                                  '${t.sf.discount} ${MinorUnits.rub(current.discountMinor)}',
+                              ].join(' · '),
+                      ),
                       SectionTitle(
                         '${t.sf.items} · ${items.length}',
                         action: t.sf.add,
                         onTap: _editLine,
                       ),
+                      if (items.isEmpty)
+                        Text(t.sf.receipt_empty, style: context.caption),
                       for (final (i, item) in items.indexed)
                         ListTile(
                           contentPadding: EdgeInsets.zero,

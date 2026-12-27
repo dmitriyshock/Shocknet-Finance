@@ -2400,6 +2400,18 @@
     "ofd_failed": "The operator did not return a readable receipt. Open the receipt yourself and share its file or text.",
     "basket_one": "purchase",
     "basket_few": "purchases",
-    "basket_many": "purchases"
+    "basket_many": "purchases",
+    "receipt_fields": "Receipt details and discounts",
+    "fiscal_tip": "Copy only the fields printed on the receipt. Leave unknown fields blank.",
+    "fiscal_fixed": "After posting, the tax ID and fiscal fields are fixed to prevent duplicate payments.",
+    "inn_length": "The seller’s tax ID has 10 or 12 digits.",
+    "receipt_method": "Payment method",
+    "receipt_payment_hint": "For example, cash or card",
+    "review_receipt": "Check the date, amount and fiscal fields against the original before saving.",
+    "fiscal_drive": "Fiscal drive (FN)",
+    "fiscal_doc": "Document number (FD)",
+    "fiscal_sign": "Fiscal sign (FP)",
+    "receipt_empty": "You can save the total without adding items.",
+    "pending_review": "Check the rows marked for review. They have not been selected automatically."
   }
 }
