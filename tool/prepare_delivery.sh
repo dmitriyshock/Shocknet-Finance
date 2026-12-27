@@ -26,6 +26,8 @@ gh api "repos/$repo/actions/runs/$build" |
   jq -e --arg tag "$tag" --arg commit "$commit" '
     .event=="push" and .path==".github/workflows/android.yml" and .head_branch==$tag and
     .head_sha==$commit and .conclusion=="success"' >/dev/null
+gh api "repos/$repo/actions/runs/$build/jobs" |
+  jq -e --arg tag "$tag" -f tool/release_jobs.jq >/dev/null
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 base="$work/unsigned.apk"

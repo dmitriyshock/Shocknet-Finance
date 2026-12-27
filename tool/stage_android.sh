@@ -19,9 +19,8 @@ git merge-base --is-ancestor "$commit" HEAD
 gh api "repos/$repo/actions/runs/$BUILD_ID" | jq -e --arg tag "$tag" --arg commit "$commit" '
   .event=="push" and .path==".github/workflows/android.yml" and .head_branch==$tag and
   .head_sha==$commit and .conclusion=="success"' >/dev/null
-gh api "repos/$repo/actions/runs/$BUILD_ID/jobs" | jq -e '
-  [.jobs[] | select(.conclusion=="success") | .name] as $jobs |
-  ($jobs | index("verify") != null) and ($jobs | index("device") != null)' >/dev/null
+gh api "repos/$repo/actions/runs/$BUILD_ID/jobs" |
+  jq -e --arg tag "$tag" -f tool/release_jobs.jq >/dev/null
 version=$(git show "$commit:pubspec.yaml" | awk '/^version: /{print $2}')
 [[ $version == "$v+"* && ${version#*+} =~ ^[0-9]+$ ]]
 apk="Shocknet-Finance-$v.apk"
