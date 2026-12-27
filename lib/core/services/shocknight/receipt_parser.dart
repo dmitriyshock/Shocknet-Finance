@@ -193,14 +193,19 @@ class ReceiptParser {
     DateTime? received,
     String? accountId,
     bool ocr = false,
+    String? scannedQr,
   }) {
-    if (value.isEmpty || value.length > maxText) {
+    if ((value.isEmpty && scannedQr == null) ||
+        value.length > maxText ||
+        (scannedQr?.length ?? 0) > 2048) {
       throw const FormatException('limit');
     }
     final raw = cleanText(value);
-    if (raw.isEmpty) throw const FormatException('empty');
+    if (raw.isEmpty && scannedQr == null) throw const FormatException('empty');
     final List<FinanceDraft> drafts;
-    if (raw.startsWith('{') || raw.startsWith('[')) {
+    if (!ocr &&
+        scannedQr == null &&
+        (raw.startsWith('{') || raw.startsWith('['))) {
       drafts = _json(jsonDecode(raw), source);
     } else {
       final text =
@@ -213,6 +218,10 @@ class ReceiptParser {
       final scans = RegExp(
         r'(?:^|[?\s])((?:t|fn|s|n|i|fp)=[0-9T.,:]+(?:&(?:t|fn|s|n|i|fp)=[0-9T.,:]+){4,6})(?=$|[\s&#])',
       ).allMatches(text).map((m) => m[1]!).toSet();
+      if (scannedQr != null) {
+        final start = scannedQr.indexOf('?') + 1;
+        scans.add(scannedQr.substring(start));
+      }
       if (scans.length > 1) throw const FormatException('multiple_qr');
       if (scans.isNotEmpty) {
         final qr = parseQr(scans.single, source: source);

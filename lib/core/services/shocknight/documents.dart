@@ -204,11 +204,14 @@ class DeviceDocuments {
     final data = await extract(file, qrOnly: qrOnly);
     if (data.text.isNotEmpty) onContent?.call(data.text);
     if (data.qr != null) onContent?.call(data.qr!);
-    var text = data.text;
+    // A real barcode is an independent observation. OCR on the pattern
+    // itself often yields leading '[' or '{' and must not select JSON mode.
+    final text = qrOnly ? '' : data.text;
+    String? scannedQr;
     if (data.qr != null) {
       try {
         const ReceiptParser().parseQr(data.qr!);
-        text = qrOnly ? data.qr! : '$text\n${data.qr}';
+        scannedQr = data.qr;
       } on FormatException {
         if (qrOnly || text.isEmpty) rethrow;
       }
@@ -217,6 +220,7 @@ class DeviceDocuments {
     final ocr = data.ocr;
     return compute(_parse, (
       text: text,
+      scannedQr: scannedQr,
       source: source,
       bytes: bytes,
       received: received,
@@ -228,6 +232,7 @@ class DeviceDocuments {
   static List<FinanceDraft> _parse(
     ({
       String text,
+      String? scannedQr,
       DraftSource source,
       Uint8List bytes,
       DateTime? received,
@@ -237,6 +242,7 @@ class DeviceDocuments {
     input,
   ) => const ReceiptParser().parse(
     input.text,
+    scannedQr: input.scannedQr,
     source: input.source,
     fileHash: digestBytes(input.bytes),
     received: input.received,

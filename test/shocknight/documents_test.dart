@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monekin/core/services/shocknight/documents.dart';
 
+const _matrix = 't=20251221T0914&s=705.30&fn=0000000000000001&i=12&fp=0001&n=1';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const api = DeviceDocuments();
@@ -92,4 +93,83 @@ void main() {
       );
     },
   );
+
+  final photo = DocumentInput(
+    Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]),
+  );
+  for (final (label, text) in [
+    ('square brackets', '[=] ‘Arm: [=]\neet СЕ\nfe) a be'),
+    ('curly brackets', '{[1]'),
+    ('empty OCR', ''),
+    (
+      'a JSON document printed in the image',
+      '{"totalSum":100,"dateTime":"2025-12-21","operationType":1,"retailPlace":"Магнит"}',
+    ),
+    ('truncated HTML', '<div><input name="banner">'),
+    ('matching human-readable QR', _matrix),
+  ]) {
+    test(
+      'The scanned QR survives $label without inventing items or the seller',
+      () async {
+        messenger.setMockMethodCallHandler(
+          paper,
+          (call) async => {'text': text, 'qr': _matrix, 'ocr': true},
+        );
+        final receipt = (await api.receipts(photo)).single;
+        expect(receipt.totalMinor, 70530);
+        expect(receipt.date, DateTime(2025, 12, 21, 9, 14));
+        expect(receipt.fn, '0000000000000001');
+        expect(receipt.fp, '0001');
+        expect(receipt.items, isEmpty);
+        expect(receipt.merchant, 'Кассовый чек');
+        expect(receipt.needsReview, isTrue);
+        expect(receipt.fileHash, hasLength(64));
+      },
+    );
+  }
+  test('An unrelated QR cannot replace written facts or launch an external request', () async {
+    messenger.setMockMethodCallHandler(
+      paper,
+      (call) async => {
+        'text': '[=]\nКассовый чек\nЛента\n21.12.2025 09:14\nМолоко 100,00\nИтого: 100,00',
+        'qr': _matrix,
+        'ocr': true,
+      },
+    );
+    final d = (await api.receipts(photo)).single;
+    expect(d.totalMinor, 10000);
+    expect(d.merchant, 'Лента');
+    expect(d.fn, isNull);
+    expect(d.needsReview, isTrue);
+    final only = (await api.receipts(photo, qrOnly: true)).single;
+    expect(only.totalMinor, 70530);
+    expect(only.items, isEmpty);
+  });
+  test('Matching paper and QR preserve the exact basket, but still require OCR review', () async {
+    messenger.setMockMethodCallHandler(
+      paper,
+      (call) async => {
+        'text': '[=]\nКассовый чек\nЛента\n21.12.2025 09:14\nМолоко 705,30\nИтого: 705,30',
+        'qr': _matrix,
+        'ocr': true,
+      },
+    );
+    final d = (await api.receipts(photo)).single;
+    expect(d.totalMinor, 70530);
+    expect(d.merchant, 'Лента');
+    expect(d.items.single.totalMinor, 70530);
+    expect(d.fp, '0001');
+    expect(d.needsReview, isTrue);
+  });
+  test('A different printed fiscal code and a scanned code cannot be silently merged', () async {
+    messenger.setMockMethodCallHandler(
+      paper,
+      (call) async => {
+        'text': _matrix.replaceFirst('705.30', '50.00'),
+        'qr': _matrix,
+        'ocr': true,
+      },
+    );
+    await expectLater(api.receipts(photo), throwsFormatException);
+  });
 }
