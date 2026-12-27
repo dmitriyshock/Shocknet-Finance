@@ -8,6 +8,7 @@ import 'documents.dart';
 import 'google_access.dart';
 import 'network.dart';
 import 'ofd_link.dart';
+import 'receipt_evidence.dart';
 import 'receipt_parser.dart';
 
 typedef MailJson = Map<String, dynamic>;
@@ -358,7 +359,7 @@ class GmailApi {
               candidates.any((d) => d.items.isNotEmpty))) {
         continue;
       }
-      if (++attempts > 9) {
+      if (++attempts > ReceiptEvidence.maxParts) {
         conflict = true;
         break;
       }
@@ -390,9 +391,14 @@ class GmailApi {
                 }
               : null,
         );
+        if (drafts.length > 1) conflict = true;
         for (final d in drafts) {
           // A structured bank/assistant import cannot originate from email.
           if (d.source != DraftSource.gmail || !d.hasReceipt) continue;
+          if (candidates.length == ReceiptEvidence.maxParts) {
+            conflict = true;
+            break;
+          }
           candidates.add(d);
         }
       } on ServiceFailure {
@@ -407,29 +413,7 @@ class GmailApi {
     if (candidates.isEmpty) {
       throw FormatException(hasLink ? 'ofd_link' : 'unrecognized');
     }
-    int score(FinanceDraft d) =>
-        (d.needsReview ? 0 : 8) +
-        (d.fiscal ? 4 : 0) +
-        (d.items.isNotEmpty ? 2 : 0) +
-        (d.ambiguousTotal ? 0 : 1);
-    candidates.sort((a, b) => score(b).compareTo(score(a)));
-    final best = candidates.first;
-    for (final other in candidates.skip(1)) {
-      if (other.totalMinor != best.totalMinor ||
-          other.kind != best.kind ||
-          (other.fiscal &&
-              best.fiscal &&
-              (other.fn != best.fn ||
-                  !sameFiscalNumber(other.fd, best.fd) ||
-                  !sameFiscalNumber(other.fp, best.fp))) ||
-          (other.inn != null && best.inn != null && other.inn != best.inn) ||
-          (other.date.difference(best.date).abs().inDays > 1) ||
-          (best.items.isNotEmpty &&
-              other.items.isNotEmpty &&
-              other.itemTotal != best.itemTotal)) {
-        conflict = true;
-      }
-    }
+    final best = ReceiptEvidence.reconcile(candidates);
     // A plausible amount in a newsletter is insufficient to debit an account.
     final fiscal = best.fiscal && best.fn!.length >= 10 && best.fd!.isNotEmpty;
     final outside = best.date.isAfter(

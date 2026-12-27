@@ -90,6 +90,10 @@ class ReceiptParser {
     return text.isEmpty ? null : text;
   }
 
+  static bool _dayOnly(Object? value) =>
+      value is String &&
+      !RegExp(r'[T,\s]\d{1,2}:?\d{2}').hasMatch(cleanText(value));
+
   static int _minor(Object? value) {
     if (value is int && value >= 0 && value <= MinorUnits.max) return value;
     if (value is String && RegExp(r'^\d{1,16}$').hasMatch(value)) {
@@ -416,6 +420,7 @@ class ReceiptParser {
         ...row,
         'merchant': _field(row['merchant']),
         'date': documentDate(row['date']).toIso8601String(),
+        if (_dayOnly(row['date'])) 'dateOnly': true,
         'source': 'structured',
         'needsReview': true,
       });
@@ -487,6 +492,7 @@ class ReceiptParser {
       merchant: merchant ?? 'Кассовый чек',
       totalMinor: total,
       date: received,
+      dateOnly: _dayOnly(input['dateTime']),
       receipt: true,
       kind: switch (op) {
         2 => FlowKind.refund,

@@ -429,6 +429,177 @@ void main() {
     expect((await sync.refresh(await configure())).imported, 1);
     expect((await db.select(db.sfItems).get()).single.totalMinor, 1234);
   });
+  Map<String, dynamic> summary() => {
+    'totalSum': 12500,
+    'dateTime': '2025-12-21T09:38:00',
+    'operationType': 1,
+    'retailPlace': 'Лента',
+    'fn': '1234567890123456',
+    'fd': 11,
+    'fp': 34,
+  };
+  const milk =
+      'Кассовый чек\nЛента\n21.12.2025 09:38\nМолоко 100,00\nЧай 25,00\nИтого 125,00';
+  void multipart(List<Object> alternatives) {
+    response = (u) {
+      if (u.queryParameters['format'] != 'full') return fallback(u);
+      return {
+        'payload': {
+          'mimeType': 'multipart/mixed',
+          'parts': [
+            for (final part in alternatives)
+              {
+                'mimeType': part is String
+                    ? (part.startsWith('<') ? 'text/html' : 'text/plain')
+                    : 'application/json',
+                'body': {
+                  'data': body(part is String ? part : jsonEncode(part)),
+                },
+              },
+          ],
+        },
+      };
+    };
+  }
+
+  test('A fiscal summary and its matching HTML receipt contribute one itemized expense', () async {
+    multipart(['<div>${milk.replaceAll('\n', '<br>')}</div>', summary()]);
+    final key = await configure();
+    final result = await sync.refresh(key);
+    expect(result.imported, 1);
+    expect(result.review, 0);
+    expect((await db.select(db.transactions).get()).single.valueMinor, -12500);
+    final ticket = (await db.select(db.sfReceipts).get()).single;
+    expect(ticket.fn, '1234567890123456');
+    expect(ticket.fd, '11');
+    final items = await db.select(db.sfItems).get();
+    expect(items.map((e) => e.totalMinor), unorderedEquals([10000, 2500]));
+    expect(items.every((e) => e.receiptId == ticket.id), isTrue);
+  });
+  test(
+    'Zero padded IDs, repeated lines and changed item order are compatible',
+    () async {
+      final basket = [
+        {'name': 'Молоко', 'sum': 5000},
+        {'name': 'Чай', 'sum': 2500},
+        {'name': 'Молоко', 'sum': 5000},
+      ];
+      multipart([
+        {...summary(), 'items': basket},
+        {
+          ...summary(),
+          'fd': '0011',
+          'fp': '00034',
+          'items': basket.reversed.toList(),
+        },
+        milk.replaceFirst('Молоко 100,00', 'Молоко 50,00\nМолоко 50,00'),
+      ]);
+      final result = await sync.refresh(await configure());
+      expect(result.imported, 1);
+      expect(await db.select(db.sfItems).get(), hasLength(3));
+    },
+  );
+  test(
+    'Day-only and accurate timestamps merge only for the same fiscal document',
+    () async {
+      multipart([
+        {...summary(), 'dateTime': '2025-12-21'},
+        '$milk\nФН № 1234567890123456 ФД: 011 ФПД: 00034',
+      ]);
+      final result = await sync.refresh(await configure());
+      expect(result.imported, 1);
+      expect(
+        (await db.select(db.transactions).get()).single.date,
+        DateTime(2025, 12, 21, 9, 38),
+      );
+      expect(await db.select(db.sfItems).get(), hasLength(2));
+    },
+  );
+  for (final (label, parts) in <(String, List<Object>)>[
+    (
+      'unknown clock time',
+      [
+        {...summary(), 'dateTime': '2025-12-21'},
+        milk,
+      ],
+    ),
+    (
+      'other payment method',
+      [
+        {...summary(), 'cashTotalSum': 12500},
+        '$milk\nОплата картой 125,00',
+      ],
+    ),
+    (
+      'same amount but incompatible quantities',
+      [
+        {
+          ...summary(),
+          'items': [
+            {'name': 'Молоко', 'sum': 12500, 'quantity': 2},
+          ],
+        },
+        {
+          ...summary(),
+          'items': [
+            {'name': 'Молоко', 'sum': 12500, 'quantity': 1},
+          ],
+        },
+      ],
+    ),
+    ('other seller', [summary(), milk.replaceFirst('Лента', 'Магнит')]),
+    ('conflicting partial FD', [summary(), '$milk\nФД: 0012']),
+    ('other day', [summary(), milk.replaceFirst('21.12', '20.12')]),
+    ('other time', [summary(), milk.replaceFirst('09:38', '09:50')]),
+    (
+      'other discount',
+      [
+        {...summary(), 'discountSum': 100},
+        {...summary(), 'discountSum': 250},
+      ],
+    ),
+    (
+      'different goods with equal total',
+      [summary(), milk, milk.replaceFirst('Чай', 'Сок')],
+    ),
+    (
+      'same names with other values',
+      [
+        summary(),
+        milk,
+        milk.replaceFirst('100,00', '110,00').replaceFirst('25,00', '15,00'),
+      ],
+    ),
+    (
+      'mismatched lines',
+      [summary(), milk.replaceFirst('Чай 25,00', 'Чай 21,00')],
+    ),
+    ('different amounts', [summary(), milk.replaceFirst('125,00', '124,00')]),
+    (
+      'multiple receipts in one attachment',
+      [
+        [summary(), summary()],
+      ],
+    ),
+    (
+      'conflict invisible in best match',
+      [
+        summary(),
+        {...summary(), 'userInn': '1234567890'},
+        {...summary(), 'userInn': '1234567891'},
+      ],
+    ),
+  ]) {
+    test('Gmail requires review and no debit for $label', () async {
+      multipart(parts);
+      final result = await sync.refresh(await configure());
+      expect(result.review, 1);
+      expect(result.imported, 0);
+      expect((await db.select(db.sfImports).get()).single.state, 'review');
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await db.select(db.sfItems).get(), isEmpty);
+    });
+  }
   test('Two accounts sharing a receipt produce one debit; revocation forgets the chosen account', () async {
     final k1 = await configure();
     await sync.refresh(k1);
