@@ -73,7 +73,9 @@ def check_import(name, amount, merchant):
     tap("Чек")
     tap("Файл", exact=False)
     choose_file(name)
-    find("Детали чека", wait=90)
+    state = wait_for(lambda nodes: next((n for n in nodes if text(n) in (
+        "Детали чека", "Не удалось уверенно распознать чек")), None), "receipt preview", timeout=90)
+    assert text(state) == "Детали чека", f"Could not recognize {name} offline"
     labels = " ".join(text(node) for node in tree().iter("node"))
     assert amount in labels, "Receipt amount is missing or different"
     assert merchant in labels, "Receipt seller is missing or incorrect"
