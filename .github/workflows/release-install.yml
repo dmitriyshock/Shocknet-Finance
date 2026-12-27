@@ -5,7 +5,7 @@ on:
       suite:
         description: Offline checks to run on a fresh emulator
         type: choice
-        options: [smoke, documents, backup, all]
+        options: [smoke, documents, backup, export, statement, voice, reports, all]
         default: smoke
       previous:
         description: Optional previous release tag for an in-place upgrade test (vX.Y.Z)
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && '["smoke","documents","backup"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["smoke","documents","backup","export","statement","voice"]' || inputs.suite == 'reports' && '["export","statement","voice"]' || format('["{0}"]', inputs.suite)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -32,6 +32,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PREVIOUS: ${{ matrix.suite == 'smoke' && inputs.previous || '' }}
         run: tool/download_release.sh
+      - name: Prepare PDF text verification
+        if: matrix.suite == 'export'
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get -q update
+            sudo apt-get -qy install --no-install-recommends poppler-utils
+          fi
       - name: Verify the release signature and run the selected offline scenario
         env:
           TEST_SUITE: ${{ matrix.suite }}
