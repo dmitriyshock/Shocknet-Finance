@@ -60,7 +60,7 @@ void main() {
       expect((await access.selected()).provider, AiProvider.local);
     });
     testWidgets(
-      'voice transcript creates three editable rows without saving $width',
+      'voice transcript requires confirmation before posting all three editable rows $width',
       (tester) async {
         size(tester);
         final frame = GlobalKey();
@@ -88,7 +88,28 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text(t.sf.selected_n(n: 3)), findsOneWidget);
+        expect(find.text(t.sf.pending_review), findsNothing);
+        expect(find.textContaining('Карта'), findsWidgets);
         expect(await db.select(db.transactions).get(), isEmpty);
+        await tester.tap(find.text(t.sf.import_selected));
+        await tester.pumpAndSettle();
+        expect(find.text(t.sf.check_total), findsNothing);
+        expect(find.textContaining(t.sf.speech_check), findsOneWidget);
+        expect(find.textContaining(MinorUnits.rub(435000)), findsOneWidget);
+        await tester.tap(find.text(t.sf.cancel));
+        await tester.pumpAndSettle();
+        expect(await db.select(db.transactions).get(), isEmpty);
+        await tester.tap(find.text(t.sf.import_selected));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(t.sf.proceed));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final posted = await db.select(db.transactions).get();
+        expect(
+          posted.map((e) => e.valueMinor),
+          unorderedEquals([-150000, -230000, -55000]),
+        );
+        expect(posted.every((e) => e.accountID == 'sf-card'), isTrue);
       },
     );
   }

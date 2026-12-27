@@ -2412,6 +2412,9 @@
     "fiscal_doc": "Document number (FD)",
     "fiscal_sign": "Fiscal sign (FP)",
     "receipt_empty": "You can save the total without adding items.",
-    "pending_review": "Check the rows marked for review. They have not been selected automatically."
+    "pending_review": "Check the rows marked for review. They have not been selected automatically.",
+    "speech_check": "Check each amount and account against your recording.",
+    "speech_edit": "Check amount and account",
+    "review_count": "To verify {{n}}"
   }
 }

@@ -14,7 +14,23 @@ Future<bool> previewDrafts(
 }) async {
   if (drafts.isEmpty) throw const FormatException('empty');
   final matcher = await CategoryMatcher.load(db);
-  final classified = drafts.map(matcher.classify).toList();
+  String? defaultAccount;
+  if (drafts.any(
+    (d) =>
+        d.source == DraftSource.voice &&
+        d.accountId == null &&
+        d.kind != FlowKind.transfer,
+  )) {
+    defaultAccount = await LedgerService(db).defaultAccount();
+  }
+  final classified = drafts.map((draft) {
+    final d = matcher.classify(draft);
+    return d.source == DraftSource.voice &&
+            d.accountId == null &&
+            d.kind != FlowKind.transfer
+        ? d.copyWith(accountId: defaultAccount)
+        : d;
+  }).toList();
   if (!context.mounted) return false;
   if (classified.length == 1 &&
       warning == null &&
@@ -65,9 +81,21 @@ class ImportPreview extends StatefulWidget {
 
 class _ImportPreviewState extends State<ImportPreview> {
   late final drafts = widget.drafts.toList();
+  // A complete spoken phrase is already shown to the user on the previous
+  // screen. Keep the parsed rows together, but always confirm before posting.
+  late final voice =
+      widget.warning == null &&
+      drafts.every(
+        (d) =>
+            d.source == DraftSource.voice &&
+            !d.hasReceipt &&
+            d.accountId != null &&
+            d.kind != FlowKind.transfer &&
+            !d.ambiguousTotal,
+      );
   late final selected = <int>{
     for (final (i, d) in drafts.indexed)
-      if (valid(d) && !d.needsReview && !d.ambiguousTotal) i,
+      if (valid(d) && (!d.needsReview || voice) && !d.ambiguousTotal) i,
   };
   Map<String, CategoryInfo> categories = {};
   Map<String, String> accounts = {};
@@ -132,14 +160,38 @@ class _ImportPreviewState extends State<ImportPreview> {
     final mismatched = items
         .where((d) => d.ambiguousTotal || d.needsReview)
         .length;
-    if (mismatched > 0 &&
-        !await confirmAction(
-          context,
-          t.sf.check_total,
-          '${t.sf.selected_n(n: mismatched)}. ${t.sf.uncertain}.',
-          action: t.sf.proceed,
-        )) {
-      return;
+    if (voice || mismatched > 0) {
+      final totals = <String>[];
+      try {
+        for (final kind in FlowKind.values) {
+          final sum = MinorUnits.sum(
+            items.where((d) => d.kind == kind).map((d) => d.totalMinor),
+          );
+          if (sum > 0) {
+            totals.add('${flowTitle(kind)} · ${MinorUnits.rub(sum)}');
+          }
+        }
+      } on FormatException {
+        inform(context, t.sf.invalid);
+        return;
+      }
+      final message = [
+        t.sf.selected_n(n: items.length),
+        ...totals,
+        if (!voice) t.sf.review_count(n: mismatched),
+        '',
+        voice ? t.sf.speech_check : t.sf.uncertain,
+      ].join('\n');
+      if (!await confirmAction(
+        context,
+        items.any((d) => d.ambiguousTotal)
+            ? t.sf.check_total
+            : t.sf.review_import,
+        message,
+        action: t.sf.proceed,
+      )) {
+        return;
+      }
     }
     if (!mounted) return;
     setState(() => saving = true);
@@ -180,7 +232,8 @@ class _ImportPreviewState extends State<ImportPreview> {
                             ),
                           ),
                         Text(t.sf.review_batch, style: ctx.caption),
-                        if (widget.warning == null &&
+                        if (!voice &&
+                            widget.warning == null &&
                             drafts.any(
                               (d) => d.needsReview || d.ambiguousTotal,
                             ))
@@ -282,6 +335,8 @@ class _ImportPreviewState extends State<ImportPreview> {
                                             : t.sf.invalid)
                                       : d.ambiguousTotal
                                       ? t.sf.check_total
+                                      : d.source == DraftSource.voice
+                                      ? t.sf.speech_edit
                                       : t.sf.uncertain,
                                   style: ctx.caption.copyWith(
                                     color: ok && !d.ambiguousTotal

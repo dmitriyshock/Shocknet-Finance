@@ -127,7 +127,7 @@ void main() {
       await tap(tester, find.text(t.sf.deselect));
       await tap(tester, find.text(t.sf.select_all));
       await tap(tester, find.text(t.sf.import_selected));
-      expect(find.textContaining(t.sf.selected_n(n: 2)), findsOneWidget);
+      expect(find.textContaining(t.sf.review_count(n: 2)), findsOneWidget);
       await tap(tester, find.text(t.sf.cancel));
       expect(await db.select(db.transactions).get(), isEmpty);
     },
