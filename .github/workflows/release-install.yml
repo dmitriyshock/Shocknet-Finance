@@ -5,8 +5,12 @@ on:
       suite:
         description: Offline checks to run on a fresh emulator
         type: choice
-        options: [smoke, documents, backup, export, statement, voice, analytics, reports, all]
+        options: [smoke, documents, backup, export, statement, voice, analytics, ledger, reports, all]
         default: smoke
+      target:
+        description: Optional published tag to test when main has moved on (vX.Y.Z)
+        type: string
+        required: false
       previous:
         description: Optional previous release tag for an in-place upgrade test (vX.Y.Z)
         type: string
@@ -30,6 +34,7 @@ jobs:
       - name: Fetch released APK, sources and checksums from this repository
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ inputs.target }}
           PREVIOUS: ${{ (matrix.suite == 'smoke' || matrix.suite == 'backup') && inputs.previous || '' }}
         run: tool/download_release.sh
       - name: Prepare PDF text verification

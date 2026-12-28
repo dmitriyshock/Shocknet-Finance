@@ -4,6 +4,8 @@ set -euo pipefail
 version=$(awk '/^version: /{print $2;exit}' pubspec.yaml)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
 repo=${GITHUB_REPOSITORY:?}
+target=${TARGET_TAG:-v${version%+*}}
+[[ $target =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 verify_download() {
   local tag=$1 destination=$2
   [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -19,12 +21,16 @@ verify_download() {
   [[ $archived =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ && ${archived%+*} = "$v" ]]
   if [[ $destination == previous ]]; then
     (( 10#${archived#*+} < 10#${version#*+} ))
+  elif [[ -n "${TARGET_TAG:-}" ]]; then
+    # The published ZIP must still match its tag and the APK signed with
+    # the pinned certificate. Never execute files from this archive.
+    version=$archived
   else
     [[ $archived = "$version" ]]
   fi
   tool/check_apk.sh "$destination/$apk" "$archived"
 }
-verify_download "v${version%+*}" signed
+verify_download "$target" signed
 if [[ -n "${PREVIOUS:-}" ]]; then
   verify_download "$PREVIOUS" previous
 fi

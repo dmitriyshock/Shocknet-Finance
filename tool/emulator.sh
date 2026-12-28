@@ -71,6 +71,7 @@ if [[ "${1:-}" = worker ]]; then
   exit 0
 fi
 case "${TEST_SUITE:-smoke}" in
+  ledger) suite=(tool/emulator_ledger.py) ;;
   smoke) suite=(tool/emulator_smoke.py "$apk") ;;
   documents|backup)
     suite=(tool/emulator_files.py "$TEST_SUITE")
