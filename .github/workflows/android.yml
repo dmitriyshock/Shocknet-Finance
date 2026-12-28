@@ -10,6 +10,10 @@ on:
         description: Build a universal APK and test it on Android 15
         type: boolean
         default: false
+      worker_probe:
+        description: Test Android WorkManager after process death (isolated emulator, about 40 minutes)
+        type: boolean
+        default: false
       reuse:
         description: Optional trusted run ID to retest its unsigned build
         type: string
@@ -22,11 +26,11 @@ concurrency:
 
 jobs:
   verify:
-    if: github.event_name != 'workflow_dispatch' || !inputs.reuse
+    if: github.event_name != 'workflow_dispatch' || inputs.worker_probe || !inputs.reuse
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      MODE: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.device) && 'release' || 'debug' }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.worker_probe && 'worker' || (startsWith(github.ref, 'refs/tags/') || inputs.device) && 'release' || 'debug' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -43,16 +47,26 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: Generate, format, analyze, test and build
         run: tool/ci_android.sh "$MODE"
+      - name: Verify the Android scheduler with the application closed
+        if: env.MODE == 'worker'
+        run: tool/emulator.sh worker
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: env.MODE != 'worker'
         with:
           name: ${{ env.MODE == 'debug' && 'debug-arm64' || 'unsigned' }}
           path: build/app/outputs/flutter-apk/app-${{ env.MODE }}.apk
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always() && env.MODE == 'worker'
+        with:
+          name: device-result-worker
+          path: device-result/
+          retention-days: 7
 
   device:
     if: >-
-      always() && !cancelled() &&
+      always() && !cancelled() && !inputs.worker_probe &&
       (startsWith(github.ref, 'refs/tags/v') || inputs.device) &&
       (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.reuse))
     needs: verify

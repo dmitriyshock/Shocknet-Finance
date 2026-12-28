@@ -3,8 +3,8 @@
 set -euo pipefail
 
 case "${1:-debug}" in
-  release|debug|check) mode=${1:-debug} ;;
-  *) echo 'Usage: tool/ci_android.sh [debug|release|check]' >&2; exit 64 ;;
+  release|debug|worker|check) mode=${1:-debug} ;;
+  *) echo 'Usage: tool/ci_android.sh [debug|release|worker|check]' >&2; exit 64 ;;
 esac
 flutter config --no-analytics
 flutter pub get --enforce-lockfile
@@ -16,7 +16,7 @@ dart run build_runner build
 dart format --output=none --set-exit-if-changed \
   lib/app/shocknight lib/core/database/services/shocknight \
   lib/core/services/shocknight lib/core/models/imports \
-  lib/core/database/utils/{minor_units,money_rows}.dart test/shocknight
+  lib/core/database/utils/{minor_units,money_rows}.dart test/shocknight tool/worker_probe.dart
 flutter analyze --no-pub --no-fatal-infos
 flutter test --no-pub --concurrency=2 --reporter expanded
 
@@ -54,6 +54,13 @@ build_apk() {
 case "$mode" in
   check) exit 0 ;;
   debug) build_apk --debug --target-platform android-arm64 ;;
+  worker)
+    # This separate debug-only entry point is not a distributable artifact.
+    test "${GITHUB_ACTIONS:-}" = true
+    build_apk --debug --target-platform android-x64 -t tool/worker_probe.dart \
+      --dart-define=MONEKIN_DB_NAME=worker-probe.db
+    mode=debug
+    ;;
   release)
     # This job does not receive signing keys. The tag job signs its artifact.
     test ! -f android/keys/key.properties
