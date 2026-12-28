@@ -1,5 +1,7 @@
 import 'package:monekin/core/models/imports/draft.dart';
 
+typedef _RowData = ({int? quantity, int? price, String? unit, int? discount});
+
 /// Reconciles alternative representations of one Gmail receipt. Keep the
 /// strongest original file hash and never assemble a new fiscal identity
 /// from fields found in different documents.
@@ -78,34 +80,72 @@ class ReceiptEvidence {
     for (final group in a.entries) {
       final other = b[group.key];
       if (other == null || group.value.length != other.length) return false;
-      // Missing optional data may be filled by the more detailed source.
-      // Compare known quantities and unit prices as multisets, in any order.
-      for (final read in <Object? Function(LineItem)>[
-        (item) => item.quantityMicros,
-        (item) => item.priceMinor,
-        (item) => item.unit == null ? null : normalizeName(item.unit!),
-        (item) => item.discountMinor == 0 ? null : item.discountMinor,
-      ]) {
-        final values = <Object, int>{};
-        int unknown = 0;
-        for (final item in group.value) {
-          final v = read(item);
-          if (v == null) {
-            unknown++;
-          } else {
-            values[v] = (values[v] ?? 0) + 1;
-          }
-        }
-        for (final item in other) {
-          final v = read(item);
-          if (v == null) continue;
-          if ((values[v] ?? 0) > 0) {
-            values[v] = values[v]! - 1;
-          } else if (--unknown < 0) {
-            return false;
-          }
+      if (!_rowPairs(group.value, other)) return false;
+    }
+    return true;
+  }
+
+  /// Quantities, units, discounts and prices must agree on the *same*
+  /// counterpart. Comparing those columns independently would let two rows
+  /// swap quantities even though no valid one-to-one pairing exists.
+  static bool _rowPairs(List<LineItem> first, List<LineItem> second) {
+    _RowData fields(LineItem l) => (
+      quantity: l.quantityMicros,
+      price: l.priceMinor,
+      unit: l.unit == null ? null : normalizeName(l.unit!),
+      discount: l.discountMinor == 0 ? null : l.discountMinor,
+    );
+    bool agrees(Object? a, Object? b) => a == null || b == null || a == b;
+    bool compatible(_RowData a, _RowData b) =>
+        agrees(a.quantity, b.quantity) &&
+        agrees(a.price, b.price) &&
+        agrees(a.unit, b.unit) &&
+        agrees(a.discount, b.discount);
+    if (first.length == 1) {
+      return compatible(fields(first.single), fields(second.single));
+    }
+    final left = first.map(fields).toList();
+    final right = second.map(fields).toList();
+    if (left.every((e) => e == left.first)) {
+      return right.every((r) => compatible(left.first, r));
+    }
+    if (right.every((e) => e == right.first)) {
+      return left.every((l) => compatible(l, right.first));
+    }
+    // Exact multisets, including long runs of identical lines, are linear.
+    final counts = <_RowData, int>{};
+    for (final x in left) {
+      counts[x] = (counts[x] ?? 0) + 1;
+    }
+    for (final x in right) {
+      counts[x] = (counts[x] ?? 0) - 1;
+    }
+    if (counts.values.every((v) => v == 0)) return true;
+
+    // Bound the search on untrusted MIME input. Very large, non-identical
+    // groups of the same product and row total merit a manual review.
+    if (left.length > 48) return false;
+    final options = [
+      for (final l in left)
+        [
+          for (final (j, r) in right.indexed)
+            if (compatible(l, r)) j,
+        ],
+    ]..sort((a, b) => a.length.compareTo(b.length));
+    final owner = List<int>.filled(right.length, -1);
+    bool assign(int i, Set<int> visited) {
+      for (final j in options[i]) {
+        if (!visited.add(j)) continue;
+        if (owner[j] < 0 || assign(owner[j], visited)) {
+          owner[j] = i;
+          return true;
         }
       }
+      return false;
+    }
+
+    for (var i = 0; i < options.length; i++) {
+      if (!assign(i, <int>{})) return false;
     }
     return true;
   }

@@ -528,6 +528,81 @@ void main() {
     });
     expect(MailFilter().mayPost(MailEnvelope(malformed)), isFalse);
   });
+  test('only one complete aligned DMARC result from Gmail can authorize an automatic posting', () {
+    const valid =
+        'mx.google.com;\r\n\tdkim=pass header.i=@ofd.ru;\r\n\tdmarc=pass (p=reject sp=none) header.from=ofd.ru';
+    MailEnvelope mail(
+      String auth, {
+      String from = 'Чеки <billing@tickets.ofd.ru>',
+      bool duplicate = false,
+    }) {
+      final data = metadata('1');
+      final headers = data['payload']['headers'] as List;
+      headers[0]['value'] = from;
+      headers[2]['value'] = auth;
+      if (duplicate) {
+        headers.add({'name': 'authentication-results', 'value': valid});
+      }
+      return MailEnvelope(data);
+    }
+
+    final filter = MailFilter();
+    expect(filter.mayPost(mail(valid)), isTrue);
+    expect(
+      filter.mayPost(
+        mail(
+          'mx.google.com; DMARC = PASS (p=reject (policy)) header.from=OFD.RU',
+        ),
+      ),
+      isTrue,
+    );
+    for (final envelope in [
+      mail(valid, duplicate: true),
+      mail(valid, from: 'person@example.org, Billing <billing@ofd.ru>'),
+      mail(valid, from: 'billing@of\u200bd.ru'),
+      mail('mx.google.com; dkim=pass ( dmarc=pass header.from=ofd.ru )'),
+      mail(
+        'mx.google.com; dkim=pass reason="; dmarc=pass header.from=ofd.ru "',
+      ),
+      mail('mx.google.com; dmarc=pass header.from=ru'),
+      mail(
+        'mx.google.com; dmarc=pass header.from=ofd.ru header.from=elsewhere.test',
+      ),
+      mail(
+        'mx.google.com; dmarc=pass ( header.from=ofd.ru ) header.from=example.org',
+      ),
+      mail(
+        'mx.google.com; dmarc=pass header.from=ofd.ru; dmarc=fail header.from=ofd.ru',
+      ),
+      mail('mx.google.com; dmarc=pass header.from=ofd.ru/anything'),
+      mail('mx.google.com; dmarc=pass header.from=ofd.ru (unclosed'),
+      mail('mx.google.com; dmarc=pass header.from=ofd.ru\nOther-Header: value'),
+    ]) {
+      expect(filter.mayPost(envelope), isFalse);
+      expect(filter.accepts(envelope), isTrue);
+    }
+  });
+
+  test('conflicting receipt identity is retained for review without automatic debit', () async {
+    response = (uri) {
+      if (uri.queryParameters['format'] == 'metadata') {
+        final data = metadata('1');
+        data['payload']['headers'].add({
+          'name': 'Authentication-Results',
+          'value': 'mx.google.com; dmarc=fail header.from=ofd.ru',
+        });
+        return data;
+      }
+      return fallback(uri);
+    };
+    final result = await sync.refresh(await configure());
+    expect(result.review, 1);
+    expect(await db.select(db.transactions).get(), isEmpty);
+    final queued = await db.select(db.sfImports).getSingle();
+    expect(queued.state, 'review');
+    expect(queued.payload, isNotNull);
+  });
+
   test('Untrusted sender, malformed content and unrecognized MIME enter review, no debit', () async {
     response = (u) {
       final id = u.pathSegments.last;

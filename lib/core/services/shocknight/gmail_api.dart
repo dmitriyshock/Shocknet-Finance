@@ -123,20 +123,32 @@ class MailEnvelope {
     final payload = data['payload'];
     final headers = payload is Map ? payload['headers'] : null;
     if (headers is List) {
+      _uncertain = headers.length > 300;
       for (final h in headers.take(300)) {
         if (h is Map && h['name'] is String && h['value'] is String) {
           final name = (h['name'] as String).toLowerCase();
           final value = h['value'] as String;
-          if (name == 'from') _fromCount++;
-          if (value.length <= 8192) {
-            _headers.putIfAbsent(name, () => cleanText(value));
+          final identity = name == 'from' || name == 'authentication-results';
+          if (_headers.containsKey(name) && identity) _uncertain = true;
+          if (value.length > 8192) {
+            if (identity) _uncertain = true;
+            continue;
           }
+          final unfolded = value.replaceAll(RegExp(r'\r?\n[ \t]+'), ' ').trim();
+          final clean = cleanText(unfolded);
+          // Display sanitization must never turn a malformed address into
+          // an allowlisted one. Keep the receipt available for manual review.
+          if (identity &&
+              (clean != unfolded || RegExp(r'[\r\n\x7f]').hasMatch(clean))) {
+            _uncertain = true;
+          }
+          _headers.putIfAbsent(name, () => clean);
         }
       }
     }
   }
   final Map<String, String> _headers = {};
-  int _fromCount = 0;
+  bool _uncertain = false;
   final MailJson data;
   List<String> get labels =>
       (data['labelIds'] as List? ?? const []).whereType<String>().toList();
@@ -158,19 +170,66 @@ class MailEnvelope {
     return DateTime.fromMillisecondsSinceEpoch(millis);
   }
 
-  // Strong sender checks. A failed check is a reason for review, not for
-  // discarding the receipt or silently entering an expense.
-  bool get authentic {
-    final auth = (_headers['authentication-results'] ?? '').toLowerCase();
-    final domain = sender.split('@').last;
-    if (_fromCount != 1 ||
-        domain.isEmpty ||
-        !auth.startsWith('mx.google.com;')) {
-      return false;
+  // Comments and quoted strings in Authentication-Results are never
+  // evidence. Only a separate, unambiguous method result counts.
+  static String? _verifiedDomain(String auth) {
+    final plain = StringBuffer();
+    int depth = 0;
+    bool quoted = false, escaped = false;
+    for (final code in auth.codeUnits) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if ((quoted || depth > 0) && code == 92) {
+        escaped = true;
+        continue;
+      }
+      if (depth == 0 && code == 34) {
+        quoted = !quoted;
+        plain.write(' ');
+        continue;
+      }
+      if (quoted) continue;
+      if (code == 40) {
+        if (++depth > 8) return null;
+        plain.write(' ');
+      } else if (code == 41) {
+        if (--depth < 0) return null;
+      } else if (depth == 0) {
+        plain.writeCharCode(code);
+      }
     }
-    final dmarc = RegExp(
-      r'(?:^|[;\s])dmarc=pass\b[^;]*\bheader\.from=([a-z0-9.-]+)',
-    ).firstMatch(auth)?[1];
+    if (escaped || quoted || depth != 0) return null;
+    final sections = plain
+        .toString()
+        .toLowerCase()
+        .split(';')
+        .map((e) => e.trim());
+    if (sections.first != 'mx.google.com') return null;
+    final method = RegExp(r'^dmarc\s*=');
+    final results = sections.skip(1).where(method.hasMatch).toList();
+    if (results.length != 1 ||
+        !RegExp(r'^dmarc\s*=\s*pass(?:\s|$)').hasMatch(results.single)) {
+      return null;
+    }
+    final fields = RegExp(r'(?:^|\s)header\.from\s*=\s*(\S+)')
+        .allMatches(results.single)
+        .toList();
+    if (fields.length != 1) return null;
+    final domain = fields.single[1]!;
+    if (domain.contains('@') || !MailFilter._sender.hasMatch(domain)) {
+      return null;
+    }
+    return domain;
+  }
+
+  bool get authentic {
+    final header = _headers['from'] ?? '';
+    if (_uncertain || !RegExp(r'^[^@]*@[^@]+$').hasMatch(header)) return false;
+    final domain = sender.split('@').last;
+    if (domain.isEmpty) return false;
+    final dmarc = _verifiedDomain(_headers['authentication-results'] ?? '');
     return dmarc != null && (domain == dmarc || domain.endsWith('.$dmarc'));
   }
 }
