@@ -187,6 +187,13 @@ void main() {
         expect(find.text('Пятёрочка'), findsOneWidget);
         await capture(tester, key, 'prices-${width.toInt()}');
         await tester.ensureVisible(find.text('Пятёрочка'));
+        // Accessibility services use the centre of this node to open the
+        // linked receipt. Its bounds must not include the interactive graph.
+        await tester.pumpAndSettle();
+        final action = tester.getSemantics(find.text('Пятёрочка'));
+        expect(action.label, contains(s.price_open));
+        expect(action.label, isNot(contains(s.price_history)));
+        expect(action.rect.height, lessThan(180));
         await tester.tap(find.text('Пятёрочка'));
         expect(opened, source['кг']![1].transactionId);
         await tester.ensureVisible(find.text(s.price_per_pack));

@@ -177,45 +177,49 @@ class _ProductPricesState extends State<ProductPrices> {
             ),
           ],
           const SizedBox(height: 8),
-          Material(
-            color: context.tones.surface,
-            borderRadius: BorderRadius.circular(14),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => widget.onOpen(point.transactionId),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            point.store,
-                            style: context.subhead,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            dateLabel(point.date, time: true),
-                            style: context.caption,
-                          ),
-                          const SizedBox(height: 4),
-                          Amount(
-                            point.price,
-                            style: context.subhead.copyWith(
-                              color: context.tones.primary,
+          Semantics(
+            container: true,
+            button: true,
+            child: Material(
+              color: context.tones.surface,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => widget.onOpen(point.transactionId),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              point.store,
+                              style: context.subhead,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
+                            Text(
+                              dateLabel(point.date, time: true),
+                              style: context.caption,
+                            ),
+                            const SizedBox(height: 4),
+                            Amount(
+                              point.price,
+                              style: context.subhead.copyWith(
+                                color: context.tones.primary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      semanticLabel: s.price_open,
-                    ),
-                  ],
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        semanticLabel: s.price_open,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
