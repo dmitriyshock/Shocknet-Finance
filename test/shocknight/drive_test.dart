@@ -87,7 +87,7 @@ void main() {
     backup = BackupService(
       links,
       client: client,
-      recovery: RecoveryFile(vault, directory: dir),
+      recovery: RecoveryFile(db, vault, directory: dir),
     );
     id = await backup.connect();
   });

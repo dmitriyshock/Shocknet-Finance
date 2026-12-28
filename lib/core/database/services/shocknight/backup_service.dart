@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/services/shocknight/drive_api.dart';
@@ -26,59 +27,112 @@ Future<HistoryData> readHistory(Uint8List data) =>
 /// protected by the Android Keystore. It is never a substitute for a backup
 /// whose password is known to the user on a different device.
 class RecoveryFile {
-  RecoveryFile(this.vault, {this.directory});
+  RecoveryFile(this.db, this.vault, {this.directory});
+  final AppDB db;
   final Directory? directory;
   final SecretVault vault;
-  static const _slot = 'recovery.password';
-  Future<File> _file() async => File(
+  static const _active = 'recovery.active';
+
+  // An absent marker denotes the original 1.0.0/1.0.1 safety file.
+  Future<bool> _current() async => switch (await db.option(_active)) {
+    null || 'a' => false,
+    'b' => true,
+    _ => throw const ServiceFailure('integrity'),
+  };
+  String _key(bool second) =>
+      second ? 'recovery.b.password' : 'recovery.password';
+  Future<File> _file(bool second) async => File(
     path.join(
       (directory ?? await getApplicationSupportDirectory()).path,
-      'before-restore.snb',
+      second ? 'before-restore-b.snb' : 'before-restore.snb',
     ),
   );
-  Future<bool> available() async =>
-      await (await _file()).exists() && await vault.read(_slot) != null;
-  Future<void> save(HistoryData history) async {
+
+  Future<bool> available() async {
+    final current = await _current();
+    return await (await _file(current)).exists() &&
+        await vault.read(_key(current)) != null;
+  }
+
+  /// Prepare the *inactive* encrypted file first. The pointer changes in the
+  /// same SQLite transaction as the restored data. An invalid archive, stale
+  /// preview, failed write or process death cannot replace the last undo.
+  Future<void> _protect(
+    HistoryData history,
+    Future<void> Function() change,
+  ) async {
+    final previous = await _current(), next = !previous;
     final random = Random.secure();
-    final password =
-        await vault.read(_slot) ??
-        base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
-    final cipher = await ProtectedFile.seal(await _encode(history), password);
-    final target = await _file();
-    final tmp = File('${target.path}.tmp');
+    final password = base64Url.encode(
+      List.generate(32, (_) => random.nextInt(256)),
+    );
+    final clear = await _encode(history);
+    late final Uint8List cipher;
     try {
-      await tmp.writeAsBytes(cipher, flush: true);
-      await vault.put(_slot, password);
-      await tmp.rename(target.path);
+      cipher = await ProtectedFile.seal(clear, password);
     } finally {
-      if (await tmp.exists()) await tmp.delete();
+      clear.fillRange(0, clear.length, 0);
+    }
+    final target = await _file(next);
+    try {
+      await target.writeAsBytes(cipher, flush: true);
+      if ((await sha256.bind(target.openRead()).first).toString() !=
+          sha256.convert(cipher).toString()) {
+        throw const ServiceFailure('integrity');
+      }
+      await vault.put(_key(next), password);
+      if (await vault.read(_key(next)) != password) {
+        throw const ServiceFailure('integrity');
+      }
+      await db.transaction(() async {
+        if (previous != await _current()) {
+          throw const FormatException('changed');
+        }
+        await change();
+        await db.putOption(_active, next ? 'b' : 'a');
+      });
+    } finally {
+      // Only remove the unreferenced slot. If SQLite is unavailable after a
+      // crash, both encrypted files can safely remain until the next attempt.
+      try {
+        await _discard(!await _current());
+      } on Exception {
+        // Never report a committed restore as failed due to file cleanup.
+      }
     }
   }
 
   Future<HistoryData> read() async {
-    final password = await vault.read(_slot);
-    final file = await _file();
-    if (password == null || !await file.exists()) {
+    final current = await _current();
+    final password = await vault.read(_key(current));
+    final file = await _file(current);
+    if (password == null ||
+        !await file.exists() ||
+        await file.length() > ProtectedFile.maxSize) {
       throw const ServiceFailure('integrity');
     }
-    return readHistory(
-      await ProtectedFile.open(await file.readAsBytes(), password),
-    );
+    return BackupService.unlock(await file.readAsBytes(), password);
   }
 
-  Future<void> remove() async {
-    final file = await _file();
+  Future<void> _discard(bool second) async {
+    await vault.put(_key(second), null);
+    final file = await _file(second);
     for (final f in [file, File('${file.path}.tmp')]) {
       if (await f.exists()) await f.delete();
     }
-    await vault.put(_slot, null);
+  }
+
+  Future<void> remove() async {
+    await _discard(true);
+    await _discard(false);
+    await db.putOption(_active, null);
   }
 }
 
 class BackupService {
   BackupService(this.links, {http.Client? client, RecoveryFile? recovery})
     : client = client ?? http.Client(),
-      recovery = recovery ?? RecoveryFile(links.vault);
+      recovery = recovery ?? RecoveryFile(links.db, links.vault);
   final CloudLinks links;
   final http.Client client;
   final RecoveryFile recovery;
@@ -116,28 +170,34 @@ class BackupService {
 
   /// Save a private rollback point before changing live records. Keep
   /// all cloud jobs disabled until the restored history has been reviewed.
-  Future<void> restore(
-    HistoryData data, {
-    required String expected,
-  }) => CloudLock(db).run(() async {
-    if (data.schema != db.schemaVersion) {
-      throw const FormatException('history_version');
-    }
-    final before = await history.snapshot(chats: data.chats);
-    if (before.fingerprint != expected) throw const FormatException('changed');
-    await recovery.save(before);
-    await history.replace(data, expected: expected);
-    for (final s in await db.select(db.sfSync).get()) {
-      try {
-        await links.jobs.cancel(s.id);
-        if (s.id.startsWith('drive:')) {
-          await links.vault.put('backup.${s.id}', null);
+  Future<void> restore(HistoryData data, {required String expected}) =>
+      CloudLock(db).run(() async {
+        if (data.schema != db.schemaVersion) {
+          throw const FormatException('history_version');
         }
-      } catch (_) {
-        // The SQLite enabled flag is authoritative, even on scheduler failure.
-      }
-    }
-  });
+        final before = await history.snapshot(chats: data.chats);
+        if (before.fingerprint != expected) {
+          throw const FormatException('changed');
+        }
+        await recovery._protect(
+          before,
+          () => history.replace(data, expected: expected),
+        );
+        for (final s in await db.select(db.sfSync).get()) {
+          try {
+            await links.jobs.cancel(s.id);
+          } on Exception {
+            // SQLite already disabled the task. Still forget the password.
+          }
+          if (s.id.startsWith('drive:')) {
+            try {
+              await links.vault.put('backup.${s.id}', null);
+            } on Exception {
+              // Failed Keystore access cannot re-enable a disabled schedule.
+            }
+          }
+        }
+      });
 
   Future<String> connect({String? key}) => CloudLock(db).run(() async {
     final session = await links.open(

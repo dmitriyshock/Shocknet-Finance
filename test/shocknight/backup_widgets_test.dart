@@ -24,7 +24,7 @@ void main() {
     final vault = MemoryVault();
     backup = BackupService(
       CloudLinks(db, vault: vault, google: FakeGoogle(), jobs: MemoryJobs()),
-      recovery: RecoveryFile(vault, directory: dir),
+      recovery: RecoveryFile(db, vault, directory: dir),
     );
   });
   tearDown(() async {
