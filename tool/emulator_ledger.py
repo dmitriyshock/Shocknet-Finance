@@ -28,8 +28,12 @@ def fields():
 def enter(field, value, replace=False):
     touch(field)
     if replace:
-        shell("input", "keycombination", "KEYCODE_CTRL_LEFT", "KEYCODE_A")
-        shell("input", "keyevent", "KEYCODE_DEL")
+        # Some Android numeric keyboards ignore Ctrl+A. Clear both sides of
+        # the cursor and read the actual field back before attempting to post.
+        digits = len(field.get("text", ""))
+        assert 0 < digits <= 20, "Expected a prefilled amount"
+        shell("input", "keyevent", *(["KEYCODE_DEL"] * digits),
+              *(["KEYCODE_FORWARD_DEL"] * digits))
     shell("input", "text", value)
     dismiss_keyboard()
 
@@ -83,7 +87,10 @@ def main():
     find("Детали операции")
     tap_scrolled("Возврат")
     find("Максимальная сумма возврата")
-    enter(fields()[0], "120.13", replace=True)
+    refund = fields()[0]
+    assert refund.get("text") == "475,27", "Refund did not start at the full amount"
+    enter(refund, "120.13", replace=True)
+    assert fields()[0].get("text", "").replace(",", ".") == "120.13", "Refund amount was not replaced"
     screen("02-refund")
     tap("Сохранить")
     find("Детали операции")
