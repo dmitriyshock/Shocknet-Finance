@@ -74,6 +74,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         await capture(tester, frame, 'voice-${width.toInt()}');
+        final semantics = tester.ensureSemantics();
+        expect(find.bySemanticsLabel(t.sf.record), findsOneWidget);
+        semantics.dispose();
         await tester.tap(find.byIcon(Icons.mic_none_rounded));
         await tester.pumpAndSettle();
         expect(find.text(t.sf.key_needed), findsOneWidget);

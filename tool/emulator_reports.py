@@ -187,7 +187,13 @@ def check_transcript():
     # editable transcript and confirmation, without claiming Whisper coverage.
     tap("Голос")
     find("Голосовой ввод")
-    tap("Записать")
+    # Some Flutter versions group the microphone and the panel description
+    # into a single accessibility node. Match a whole line on the button.
+    record = wait_for(lambda nodes: next((n for n in nodes
+        if n.get("package") == PACKAGE and n.get("clickable") == "true"
+        and n.get("class") == "android.widget.Button"
+        and "Записать" in text(n).splitlines()), None), "record microphone button")
+    touch(record)
     find("Выберите действующий ключ Groq")
     tap("Отмена")
     entry = wait_for(lambda nodes: next((n for n in nodes if n.get("package") == PACKAGE

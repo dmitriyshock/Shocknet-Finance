@@ -277,6 +277,7 @@ class _VoicePageState extends State<VoicePage> with WidgetsBindingObserver {
                       ),
                       const SizedBox(height: 18),
                       Semantics(
+                        container: true,
                         button: true,
                         label: recording ? t.sf.stop : t.sf.record,
                         child: Material(
@@ -301,9 +302,12 @@ class _VoicePageState extends State<VoicePage> with WidgetsBindingObserver {
                         ),
                       ),
                       const SizedBox(height: 11),
-                      Text(
-                        recording ? t.sf.speech_listening : t.sf.record,
-                        style: context.subhead.copyWith(color: Colors.white),
+                      ExcludeSemantics(
+                        excluding: !recording,
+                        child: Text(
+                          recording ? t.sf.speech_listening : t.sf.record,
+                          style: context.subhead.copyWith(color: Colors.white),
+                        ),
                       ),
                       const SizedBox(height: 10),
                       if (!recording)
