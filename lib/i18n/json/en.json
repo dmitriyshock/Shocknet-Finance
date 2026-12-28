@@ -2439,6 +2439,12 @@
     "mail_start_auto": "Resume background checks",
     "mail_manual_on": "Background checks are off. You can refresh manually.",
     "mail_auto_on": "Background checks are scheduled.",
-    "google_clear_error": "Connection disabled. Android could not confirm the removal of all stored credentials."
+    "google_clear_error": "Connection disabled. Android could not confirm the removal of all stored credentials.",
+    "inbox_find": "Search receipts",
+    "inbox_hint": "Seller, item, amount or date",
+    "inbox_subject": "Search titles",
+    "inbox_more": "Show more",
+    "inbox_none": "Nothing found",
+    "inbox_again": "Try a different query or clear your search."
   }
 }

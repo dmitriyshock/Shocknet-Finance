@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:monekin/core/database/services/shocknight/cloud_links.dart';
 import 'package:monekin/core/database/services/shocknight/gmail_sync.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
+import 'package:monekin/core/database/services/shocknight/receipt_inbox.dart';
 
 import 'cloud_ui.dart';
 import 'components.dart';
@@ -10,21 +13,6 @@ import 'entry_editor.dart';
 import 'gmail_page.dart';
 import 'payment_page.dart';
 import 'receipt_flow.dart';
-
-typedef _Receipt = ({
-  String tx,
-  String name,
-  String source,
-  DateTime date,
-  int total,
-  int count,
-  bool refund,
-});
-typedef _Inbox = ({
-  List<_Receipt> receipts,
-  List<SfImport> history,
-  List<SfImport> pending,
-});
 
 class ReceiptsPanel extends StatefulWidget {
   const ReceiptsPanel(
@@ -42,58 +30,90 @@ class ReceiptsPanel extends StatefulWidget {
 }
 
 class _ReceiptsPanelState extends State<ReceiptsPanel> {
-  int tab = 0;
-  late Future<_Inbox> inbox = load();
+  InboxTab tab = InboxTab.receipts;
+  final search = TextEditingController();
+  String query = '';
+  bool searching = false, loadingMore = false;
+  Timer? debounce;
+  late Future<InboxPage> inbox = load();
   late final ledger = LedgerService(widget.db);
-  Future<_Inbox> load() async {
-    final rows = await widget.db.rows('''
-      SELECT r.merchant,r.purchased,r.total_minor,r.refund,r.source,
-        (SELECT COUNT(*) FROM sf_items i WHERE i.receipt_id=r.id) AS amount,
-        MIN(l.tx) AS tx
-      FROM sf_receipts r JOIN sf_ledger l ON l.receipt_id=r.id
-      GROUP BY r.id ORDER BY r.purchased DESC,r.id
-    ''');
-    final docs = <_Receipt>[
-      for (final r in rows)
-        (
-          tx: r.read<String>('tx'),
-          name: r.read<String>('merchant'),
-          source: r.read<String>('source'),
-          date: DateTime.parse(r.read<String>('purchased')),
-          total: r.read<int>('total_minor'),
-          count: r.read<int>('amount'),
-          refund: r.read<int>('refund') == 1,
-        ),
-    ];
-    // Load only metadata here. A stored draft is retrieved after the user
-    // selects one specific entry for review.
-    final list = await widget.db.rows('''
-      SELECT id,source,account_key,message_id,created,subject,reason,state,
-         NULL AS payload,tx,candidate,batch_id FROM sf_imports ORDER BY created DESC,id
-    ''');
-    final history = [
-      for (final item in list) widget.db.sfImports.map(item.data),
-    ];
-    return (
-      receipts: docs,
-      history: history,
-      pending: history
-          .where((i) => i.state == 'review' || i.state == 'failed')
-          .toList(),
-    );
+
+  Future<InboxPage> load({InboxCursor? after}) =>
+      ReceiptInbox(widget.db).page(tab: tab, query: query, after: after);
+
+  @override
+  void dispose() {
+    debounce?.cancel();
+    search.dispose();
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(ReceiptsPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.revision != oldWidget.revision) inbox = load();
+    if (widget.revision != oldWidget.revision) refresh();
+  }
+
+  void refresh() {
+    loadingMore = false;
+    inbox = load();
   }
 
   void reload() {
-    if (mounted) {
+    if (mounted) setState(refresh);
+  }
+
+  void filter(String value) {
+    debounce?.cancel();
+    void apply() {
+      if (!mounted || query == value.trim()) return;
       setState(() {
-        inbox = load();
+        query = value.trim();
+        refresh();
       });
+    }
+
+    if (value.isEmpty) {
+      apply();
+    } else {
+      debounce = Timer(const Duration(milliseconds: 260), apply);
+    }
+  }
+
+  void selectTab(InboxTab value) {
+    if (value == tab) return;
+    debounce?.cancel();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      tab = value;
+      search.clear();
+      searching = false;
+      query = '';
+      refresh();
+    });
+  }
+
+  Future<void> more(InboxPage previous) async {
+    if (loadingMore || previous.next == null) return;
+    final request = inbox;
+    setState(() => loadingMore = true);
+    try {
+      final extra = await load(after: previous.next);
+      if (!mounted || request != inbox) return;
+      final combined = (
+        receipts: [...previous.receipts, ...extra.receipts],
+        events: [...previous.events, ...extra.events],
+        pending: extra.pending,
+        next: extra.next,
+      );
+      setState(() {
+        loadingMore = false;
+        inbox = SynchronousFuture(combined);
+      });
+    } catch (_) {
+      if (!mounted || request != inbox) return;
+      setState(() => loadingMore = false);
+      inform(context, t.sf.error);
     }
   }
 
@@ -241,7 +261,7 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
       _ => t.sf.uncertain,
     },
   };
-  Widget receiptTile(_Receipt item) {
+  Widget receiptTile(ReceiptSummary item) {
     final subtitle = [
       dateLabel(item.date),
       sourceTitle(item.source),
@@ -271,7 +291,7 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Flexible(
+                    Expanded(
                       child: Amount(
                         item.total,
                         prefix: item.refund ? '+' : '',
@@ -311,7 +331,7 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
         item.subject.isEmpty ? sourceTitle(item.source) : item.subject,
         canOpen ? () => inspect(item) : null,
         detail:
-            '${dateLabel(DateTime.parse(item.created), time: true)} · ${sourceTitle(item.source)}\n${status(item)}',
+            '${dateLabel(DateTime.parse(item.created).toLocal(), time: true)} · ${sourceTitle(item.source)}\n${status(item)}',
       ),
     );
   }
@@ -320,13 +340,18 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
   Widget build(BuildContext context) => FutureBuilder(
     future: inbox,
     builder: (ctx, snapshot) {
-      final view = snapshot.data;
-      final pending = view?.pending.length ?? 0;
-      final count = tab == 0
+      final view = snapshot.connectionState == ConnectionState.done
+          ? snapshot.data
+          : null;
+      final pending = snapshot.data?.pending ?? 0;
+      final receipt = tab == InboxTab.receipts;
+      final review = tab == InboxTab.review;
+      final count = receipt
           ? (view?.receipts.length ?? 0)
-          : tab == 1
-          ? pending
-          : (view?.history.length ?? 0);
+          : (view?.events.length ?? 0);
+      final compact =
+          MediaQuery.sizeOf(context).width < 355 ||
+          MediaQuery.textScalerOf(context).scale(16) > 20;
       final titles = [
         t.sf.all,
         t.sf.review + (pending > 0 ? ' · $pending' : ''),
@@ -337,22 +362,82 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(17, 6, 12, 8),
-            child: Row(
-              children: [
-                Expanded(child: Text(t.sf.receipts, style: ctx.heading)),
-                IconButton(
-                  tooltip: t.sf.gmail_import,
-                  icon: const Icon(Icons.mark_email_read_outlined),
-                  onPressed: widget.onGmail,
-                ),
-                const SizedBox(width: 4),
-                FilledButton.icon(
-                  onPressed: widget.onReceipt,
-                  icon: const Icon(Icons.add_rounded, size: 19),
-                  label: Text(t.sf.add),
-                ),
-              ],
-            ),
+            child: searching
+                ? TextField(
+                    autofocus: true,
+                    controller: search,
+                    maxLength: 100,
+                    textInputAction: TextInputAction.search,
+                    onChanged: filter,
+                    onSubmitted: (value) {
+                      debounce?.cancel();
+                      setState(() {
+                        query = value.trim();
+                        refresh();
+                      });
+                    },
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: receipt ? t.sf.inbox_hint : t.sf.inbox_subject,
+                      hintStyle: ctx.caption,
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: ctx.panelColor,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: BorderSide.none,
+                      ),
+                      suffixIcon: IconButton(
+                        onPressed: () {
+                          debounce?.cancel();
+                          search.clear();
+                          setState(() {
+                            searching = false;
+                            if (query.isNotEmpty) {
+                              query = '';
+                              refresh();
+                            }
+                          });
+                        },
+                        tooltip: t.sf.cancel,
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ),
+                  )
+                : Row(
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(t.sf.receipts, style: ctx.heading),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: receipt ? t.sf.inbox_find : t.sf.inbox_subject,
+                        icon: const Icon(Icons.search_rounded),
+                        onPressed: () => setState(() => searching = true),
+                      ),
+                      IconButton(
+                        tooltip: t.sf.gmail_import,
+                        icon: const Icon(Icons.mark_email_read_outlined),
+                        onPressed: widget.onGmail,
+                      ),
+                      const SizedBox(width: 4),
+                      if (compact)
+                        IconButton.filled(
+                          tooltip: t.sf.add,
+                          onPressed: widget.onReceipt,
+                          icon: const Icon(Icons.add_rounded),
+                        )
+                      else
+                        FilledButton.icon(
+                          onPressed: widget.onReceipt,
+                          icon: const Icon(Icons.add_rounded, size: 19),
+                          label: Text(t.sf.add),
+                        ),
+                    ],
+                  ),
           ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -364,9 +449,9 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(label),
-                      selected: tab == i,
+                      selected: tab.index == i,
                       showCheckmark: false,
-                      onSelected: (_) => setState(() => tab = i),
+                      onSelected: (_) => selectTab(InboxTab.values[i]),
                     ),
                   ),
               ],
@@ -381,27 +466,46 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
             )
           else if (view == null)
             const Expanded(child: Center(child: CircularProgressIndicator()))
+          else if (count == 0 && query.isNotEmpty)
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: EmptyNotice(
+                    Icons.search_off_rounded,
+                    t.sf.inbox_none,
+                    t.sf.inbox_again,
+                    action: TextButton(
+                      onPressed: () {
+                        search.clear();
+                        filter('');
+                      },
+                      child: Text(t.sf.reset),
+                    ),
+                  ),
+                ),
+              ),
+            )
           else if (count == 0)
             Expanded(
               child: Center(
                 child: SingleChildScrollView(
                   child: EmptyNotice(
-                    tab == 0
+                    receipt
                         ? Icons.receipt_long_outlined
-                        : tab == 1
+                        : review
                         ? Icons.task_alt_rounded
                         : Icons.history_rounded,
-                    tab == 0
+                    receipt
                         ? t.sf.empty_receipts
-                        : tab == 1
+                        : review
                         ? t.sf.checked
                         : t.sf.no_history,
-                    tab == 0
+                    receipt
                         ? t.sf.start_receipts
-                        : tab == 1
+                        : review
                         ? t.sf.review_hint
                         : t.sf.history_hint,
-                    action: tab == 0
+                    action: receipt
                         ? Wrap(
                             alignment: WrapAlignment.center,
                             spacing: 10,
@@ -429,13 +533,32 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
           else
             Expanded(
               child: ListView.separated(
-                key: PageStorageKey('receipts-$tab'),
+                key: ValueKey((tab, query)),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                itemCount: count,
+                itemCount: count + (view.next == null ? 0 : 1),
                 separatorBuilder: (ctx, i) => const SizedBox(height: 9),
-                itemBuilder: (ctx, i) => tab == 0
-                    ? receiptTile(view.receipts[i])
-                    : eventTile(tab == 1 ? view.pending[i] : view.history[i]),
+                itemBuilder: (ctx, i) {
+                  if (i == count) {
+                    return Center(
+                      child: loadingMore
+                          ? const CircularProgressIndicator()
+                          : TextButton.icon(
+                              onPressed:
+                                  snapshot.connectionState ==
+                                      ConnectionState.done
+                                  ? () => more(view)
+                                  : null,
+                              icon: const Icon(Icons.expand_more_rounded),
+                              label: Text(t.sf.inbox_more),
+                            ),
+                    );
+                  }
+                  return receipt
+                      ? receiptTile(view.receipts[i])
+                      : eventTile(view.events[i]);
+                },
               ),
             ),
         ],
