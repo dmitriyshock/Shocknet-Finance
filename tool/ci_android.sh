@@ -6,6 +6,7 @@ case "${1:-debug}" in
   release|debug|worker|check) mode=${1:-debug} ;;
   *) echo 'Usage: tool/ci_android.sh [debug|release|worker|check]' >&2; exit 64 ;;
 esac
+python3 -m unittest discover -s tool -p 'test_*.py'
 flutter config --no-analytics
 flutter pub get --enforce-lockfile
 dart pub get --directory app-marketplaces/play-store --enforce-lockfile
@@ -65,6 +66,7 @@ case "$mode" in
     # This job does not receive signing keys. The tag job signs its artifact.
     test ! -f android/keys/key.properties
     SHOCKNET_UNSIGNED=1 build_apk --release
+    python3 tool/check_android_libs.py build/app/outputs/flutter-apk/app-release.apk
     ;;
 esac
 test -s "build/app/outputs/flutter-apk/app-$mode.apk"

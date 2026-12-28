@@ -1,6 +1,6 @@
 # Сборка и сопровождение
 
-Проверенная пара SDK — Flutter 3.47.9 с Dart 3.13.7. Для Android нужны JDK 21, SDK 36, Build Tools 35.0.0, NDK 28.2.13676358 и CMake 3.22.1. Сборка использует Gradle Wrapper 8.14. При первой сборке необходим сетевой доступ к Flutter, pub.dev, Google Maven, Maven Central и JitPack.
+Проверенная пара SDK — Flutter 3.47.9 с Dart 3.13.7. Для Android нужны JDK 21, SDK 36, Build Tools 35.0.0, NDK 28.2.13676358 и CMake 3.22.1. Сборка использует Gradle Wrapper 8.14. Для проверок APK нужен Python 3.10 или новее со стандартной библиотекой. При первой сборке необходим сетевой доступ к Flutter, pub.dev, Google Maven, Maven Central и JitPack.
 
 ## Чистая сборка разработки
 
@@ -83,6 +83,8 @@ tool/check_apk.sh build/app/outputs/flutter-apk/app-release.apk
 tool/sign_release.sh /trusted/unsigned.zip "$ARTIFACT_SHA256" \
   /secure/shocknight-release.jks /secure/jks-password.txt /trusted/release
 ~~~
+
+Кроме выравнивания файлов внутри ZIP, скрипт `tool/check_android_libs.py` проверяет архитектуру и сегменты PT_LOAD всех библиотек. Для ARM64 и x86_64 нужны страницы памяти 16 КиБ, для ARMv7 достаточно 4 КиБ. В каждой архитектуре проверяется наличие кода приложения, Flutter, SQLite и Tesseract. Проверку можно повторить командой `python3 tool/check_android_libs.py путь/к/файлу.apk`. Это статическая проверка совместимости. Её дополняет запуск приложения на Android.
 
 Сценарий сверяет локальный тег, ZIP, выравнивание и отсутствие готовой подписи. Затем подписывает APK, проверяет сертификат, версию и пакет, формирует архив исходников соответствующего тега и две контрольные суммы. Для публикации нужны только итоговый APK, Shocknet-Finance-source.zip и SHA256SUMS.txt. Релизный JKS, файл пароля, служебные свойства Gradle и неподписанные пакеты остаются вне публикации.
 

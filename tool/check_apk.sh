@@ -22,4 +22,5 @@ cert=$("$build/apksigner" verify --verbose --print-certs "$apk")
 echo "$cert"
 grep -Fxq "Signer #1 certificate SHA-256 digest: $expected" <<< "$cert"
 grep -Fxq 'Number of signers: 1' <<< "$cert"
+python3 tool/check_android_libs.py "$apk"
 sha256sum "$apk"
