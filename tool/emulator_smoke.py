@@ -24,6 +24,12 @@ def shell(*args):
     return adb("shell", shlex.join(args))
 
 
+def install_update(apk):
+    legacy = int(shell("getprop", "ro.build.version.sdk")) < 30
+    flags = ["--no-streaming"] if legacy else []
+    return adb("install", *flags, "-r", apk, timeout=240)
+
+
 def screen(name):
     (RESULT / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p", binary=True))
 
@@ -147,7 +153,7 @@ def check_lock():
 
 def check_update(apk):
     # Package Manager must preserve both the encrypted credential and the DB.
-    result = adb("install", "-r", apk, timeout=100)
+    result = install_update(apk)
     assert "Success" in result, "The package manager refused an in-place install"
     shell("am", "start", "-W", "-n", MAIN)
     find("Введите PIN-код", wait=60)

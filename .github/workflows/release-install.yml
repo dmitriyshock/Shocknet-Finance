@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && '["smoke","documents","backup","export","statement","voice","analytics"]' || inputs.suite == 'reports' && '["export","statement","voice","analytics"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["smoke","documents","backup","export","statement","voice","analytics","ledger"]' || inputs.suite == 'reports' && '["export","statement","voice","analytics"]' || format('["{0}"]', inputs.suite)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

@@ -9,7 +9,7 @@ import sys
 import time
 
 from emulator_smoke import (
-    PACKAGE, adb, find, screen, share, shell, start, tap, tap_scrolled, text, touch, tree,
+    PACKAGE, adb, find, install_update, screen, share, shell, start, tap, tap_scrolled, text, touch, tree,
 )
 
 ROOT = Path("test/fixtures/android")
@@ -180,7 +180,7 @@ def check_backup(upgrade=None):
         # Keep the original encrypted undo file and its Android Keystore key.
         # The newer build must be able to read a snapshot created before the
         # introduction of the two-slot recovery scheme.
-        result = adb("install", "-r", upgrade, timeout=100)
+        result = install_update(upgrade)
         assert "Success" in result, "The package manager refused an in-place install"
         print("Installed new APK over the recovered previous release", flush=True)
     fresh_start()

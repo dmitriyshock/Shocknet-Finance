@@ -4,6 +4,6 @@
 (if $tag == "v1.0.0" then ["verify", "device"]
  elif $tag == "v1.0.1" then ["verify", "device (smoke)", "device (documents)", "device (backup)"]
  else ["verify", "device (smoke)", "device (documents)", "device (backup)",
-       "device (export)", "device (statement)", "device (voice)", "device (analytics)"]
+       "device (export)", "device (statement)", "device (voice)", "device (analytics)", "device (ledger)"]
  end) as $required |
 ($required - $completed | length) == 0

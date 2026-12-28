@@ -49,7 +49,9 @@ else
   "$sdk/build-tools/35.0.0/apksigner" sign --ks "$work/test.jks" --ks-pass pass:android --out "$apk" unsigned/app-release.apk
 fi
 adb start-server
-emulator -avd phone -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader \
+options=()
+if (( api < 30 )); then options+=(-partition-size 4096); fi
+emulator -avd phone "${options[@]}" -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader \
   -no-metrics -memory 3072 -cores 2 -camera-back none -camera-front none > "$work/emulator.log" 2>&1 &
 emu=$!
 for attempt in {1..100}; do
@@ -73,7 +75,18 @@ first="$apk"
 if [[ "${1:-}" = signed && -d previous ]]; then
   first=$(find previous -name '*.apk' -print -quit)
 fi
-adb -e install "$first"
+install_args=()
+if (( api < 30 )); then
+  # The streamed installation protocol can hang on older system images.
+  install_args+=(--no-streaming)
+  adb -e shell df /data
+fi
+echo "Installing first APK on Android API $api"
+if ! timeout 240 adb -e install "${install_args[@]}" "$first"; then
+  timeout 12 adb -e shell df /data || true
+  timeout 12 adb -e logcat -d -v brief PackageManager:I PackageInstaller:I installd:I '*:S' | tail -28 || true
+  exit 1
+fi
 adb -e logcat -c
 if [[ "${1:-}" = worker ]]; then
   python3 tool/emulator_worker.py

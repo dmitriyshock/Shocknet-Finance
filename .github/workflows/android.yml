@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [smoke, documents, backup, export, statement, voice, analytics]
+        suite: [smoke, documents, backup, export, statement, voice, analytics, ledger]
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     permissions:
