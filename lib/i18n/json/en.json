@@ -2419,6 +2419,21 @@
     "mail_stopping": "Finishing the current message…",
     "mail_paused": "Import paused. Resume manually or at the next scheduled check.",
     "mail_status": "Import status",
-    "mail_pending": "More mail to check"
+    "mail_pending": "More mail to check",
+    "price_unit": "Per {{unit}}",
+    "unit_missing": "Unit not specified",
+    "price_basis": "Converted exactly from the price per {{unit}} on the receipt.",
+    "price_missing": "The receipt has no unit price. You can still view your purchases below.",
+    "price_earliest": "First price",
+    "price_recent": "Latest price",
+    "price_before": "Previous price",
+    "price_after": "Next price",
+    "price_change": "Change over the period",
+    "price_open": "Open this purchase",
+    "price_cheapest": "Lowest price",
+    "price_select": "Select a point to see its date and store.",
+    "price_series": "Price {{index}} of {{count}}",
+    "price_per_pack": "Price per pack",
+    "price_per_piece": "Price per piece"
   }
 }

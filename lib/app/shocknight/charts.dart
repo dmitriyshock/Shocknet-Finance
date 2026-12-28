@@ -461,11 +461,13 @@ class LinePlot extends StatelessWidget {
     required this.color,
     this.fill = true,
     this.height = 72,
+    this.focusedPoint,
   });
   final List<int> values;
   final Color color;
   final bool fill;
   final double height;
+  final int? focusedPoint;
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
@@ -474,29 +476,39 @@ class LinePlot extends StatelessWidget {
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 460),
       curve: Curves.easeOut,
-      builder: (context, t, _) =>
-          CustomPaint(painter: _LinePainter(values, color, fill, t)),
+      builder: (context, t, _) => CustomPaint(
+        painter: _LinePainter(values, color, fill, t, focusedPoint),
+      ),
     ),
   );
 }
 
 class _LinePainter extends CustomPainter {
-  const _LinePainter(this.values, this.color, this.fill, this.progress);
+  const _LinePainter(
+    this.values,
+    this.color,
+    this.fill,
+    this.progress,
+    this.focusedPoint,
+  );
   final List<int> values;
   final Color color;
   final bool fill;
   final double progress;
+  final int? focusedPoint;
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
     final min = values.reduce(math.min), max = values.reduce(math.max);
     final w = size.width / (math.max(1, values.length - 1));
     final path = Path();
+    Offset? cursor;
     for (final (i, v) in values.indexed) {
       final x = w * i;
       final y = max == min
           ? size.height / 2
           : 5 + (size.height - 10) * (1 - (v - min) / (max - min));
+      if (i == focusedPoint) cursor = Offset(x, y);
       if (i == 0) {
         path.moveTo(0, y);
       } else {
@@ -531,9 +543,28 @@ class _LinePainter extends CustomPainter {
       );
     }
     canvas.restore();
+    if (cursor != null && cursor.dx <= size.width * progress) {
+      canvas.drawLine(
+        Offset(cursor.dx, 0),
+        Offset(cursor.dx, size.height),
+        Paint()
+          ..color = color.withValues(alpha: .28)
+          ..strokeWidth = 1.5,
+      );
+      canvas.drawCircle(
+        cursor,
+        8,
+        Paint()..color = color.withValues(alpha: .22),
+      );
+      canvas.drawCircle(cursor, 4, Paint()..color = color);
+    }
   }
 
   @override
   bool shouldRepaint(_LinePainter old) =>
-      old.values != values || old.color != color || old.progress != progress;
+      old.values != values ||
+      old.color != color ||
+      old.progress != progress ||
+      old.focusedPoint != focusedPoint ||
+      old.fill != fill;
 }

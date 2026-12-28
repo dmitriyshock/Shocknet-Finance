@@ -1,4 +1,3 @@
-import 'package:intl/intl.dart';
 import 'package:monekin/app/accounts/all_accounts_page.dart';
 import 'package:monekin/app/budgets/budgets_page.dart';
 import 'package:monekin/app/goals/goals_page.dart';
@@ -9,6 +8,7 @@ import 'charts.dart';
 import 'components.dart';
 import 'operations_panel.dart';
 import 'payment_page.dart';
+import 'product_prices.dart';
 
 class AnalysisPanel extends StatefulWidget {
   const AnalysisPanel(
@@ -143,7 +143,7 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
   );
 
   void _product(FinanceReport report, ProductPoint product) {
-    final prices = report.priceHistory(product.key);
+    final prices = report.priceSeries(product.key);
     final records = report.productMovements(product.key);
     sheet<void>(
       context,
@@ -168,34 +168,14 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
                 ),
               ],
             ),
-            if (prices.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              Text(t.sf.price_history, style: ctx.subhead),
-              const SizedBox(height: 12),
-              if (prices.length > 1)
-                LinePlot(
-                  prices.map((e) => e.price).toList(),
-                  color: ctx.tones.primary,
-                  height: 94,
-                ),
-              Row(
-                children: [
-                  if (prices.length > 1)
-                    Expanded(
-                      child: Metric(
-                        DateFormat('dd.MM.yy').format(prices.first.date),
-                        prices.first.price,
-                      ),
-                    ),
-                  Expanded(
-                    child: Metric(
-                      DateFormat('dd.MM.yy').format(prices.last.date),
-                      prices.last.price,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            const SizedBox(height: 18),
+            ProductPrices(
+              prices,
+              onOpen: (id) {
+                Navigator.pop(ctx);
+                showPayment(widget.db, id);
+              },
+            ),
             const SizedBox(height: 20),
             Text(t.sf.purchases, style: ctx.subhead),
             for (final e in records)

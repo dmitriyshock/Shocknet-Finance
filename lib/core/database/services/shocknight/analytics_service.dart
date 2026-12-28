@@ -123,6 +123,43 @@ typedef ProductPoint = ({
   int? lastPrice,
   int? firstPrice,
 });
+typedef ProductPrice = ({
+  DateTime date,
+  int price,
+  String? unit,
+  String store,
+  String transactionId,
+  bool converted,
+});
+
+/// Use the price printed on the item, never a partial payment or refund.
+/// Precision is exact. Different measures (e.g. pieces and kilograms) must
+/// not share a chart, even when the receipt uses the same product name.
+({String? unit, int price, bool converted}) comparablePrice(
+  int price,
+  String? rawUnit,
+) {
+  final label = rawUnit?.trim();
+  final unit = switch (label?.toLowerCase().replaceAll(RegExp(r'\.+$'), '')) {
+    null || '' => null,
+    'кг' || 'kg' || 'килограмм' || 'килограммы' || 'килограммов' => 'кг',
+    'г' || 'гр' || 'g' || 'грамм' || 'граммы' || 'граммов' => 'г',
+    'мл' || 'ml' || 'миллилитр' || 'миллилитров' => 'мл',
+    'л' || 'l' || 'литр' || 'литра' || 'литров' => 'л',
+    'шт' || 'штука' || 'штук' || 'штуки' || 'pcs' || 'pc' => 'шт',
+    'уп' || 'упак' || 'упаковка' || 'упаковки' => 'уп',
+    _ => label,
+  };
+  if ((unit == 'г' || unit == 'мл') && price <= MinorUnits.max ~/ 1000) {
+    return (
+      unit: unit == 'г' ? 'кг' : 'л',
+      price: price * 1000,
+      converted: true,
+    );
+  }
+  return (unit: unit, price: price, converted: false);
+}
+
 typedef Movement = ({
   String id,
   String accountId,
@@ -272,19 +309,32 @@ class FinanceReport {
 
   List<ProductPoint> _products() {
     final sales = <String, Set<String>>{};
-    final prices = <String, List<int>>{};
+    final prices = <String, ({int first, int last, String? unit})>{};
+    final mixed = <String>{};
     final sums = <String, int>{};
     final names = <String, String>{};
     final seen = <String>{};
-    for (final e in entries.where((e) => e.spending)) {
+    for (final e in entries.reversed.where((e) => e.spending)) {
       for (final line in e.details) {
         final item = line.item, k = item.normalized;
         names[k] = item.name;
         sums[k] = MinorUnits.sum([sums[k] ?? 0, line.amount]);
         if (e.kind != FlowKind.expense || !seen.add(item.id)) continue;
         (sales[k] ??= <String>{}).add(e.key);
-        final price = item.unitMinor;
-        if (price != null) (prices[k] ??= []).add(price);
+        final printed = item.unitMinor;
+        if (printed == null || mixed.contains(k)) continue;
+        final normalized = comparablePrice(printed, item.unit);
+        final known = prices[k];
+        if (known != null && known.unit != normalized.unit) {
+          mixed.add(k);
+          prices.remove(k);
+        } else {
+          prices[k] = (
+            first: known?.first ?? normalized.price,
+            last: normalized.price,
+            unit: normalized.unit,
+          );
+        }
       }
     }
     return [
@@ -294,8 +344,8 @@ class FinanceReport {
           label: names[k]!,
           minor: sums[k]!,
           count: sales[k]?.length ?? 0,
-          lastPrice: prices[k]?.firstOrNull,
-          firstPrice: prices[k]?.lastOrNull,
+          lastPrice: prices[k]?.last,
+          firstPrice: prices[k]?.first,
         ),
     ]..sort((a, b) {
       final c = b.count.compareTo(a.count);
@@ -303,16 +353,36 @@ class FinanceReport {
     });
   }
 
-  List<({DateTime date, int price})> priceHistory(String key) {
+  List<ProductPrice> priceHistory(String key) {
+    final points = <ProductPrice>[];
     final seen = <String>{};
-    return [
-      for (final e in entries.reversed.where((e) => e.kind == FlowKind.expense))
-        for (final detail in e.details)
-          if (detail.item.normalized == key &&
-              detail.item.unitMinor != null &&
-              seen.add(detail.item.id))
-            (date: e.date, price: detail.item.unitMinor!),
-    ];
+    for (final e in entries.reversed.where((e) => e.kind == FlowKind.expense)) {
+      for (final detail in e.details) {
+        final item = detail.item;
+        final printed = item.unitMinor;
+        if (item.normalized != key || printed == null || !seen.add(item.id)) {
+          continue;
+        }
+        final normalized = comparablePrice(printed, item.unit);
+        points.add((
+          date: e.date,
+          price: normalized.price,
+          unit: normalized.unit,
+          store: e.title,
+          transactionId: e.id,
+          converted: normalized.converted,
+        ));
+      }
+    }
+    return points;
+  }
+
+  Map<String?, List<ProductPrice>> priceSeries(String key) {
+    final series = <String?, List<ProductPrice>>{};
+    for (final point in priceHistory(key)) {
+      (series[point.unit] ??= []).add(point);
+    }
+    return series;
   }
 
   List<({DateTime date, int income, int expense})> timeline() {
