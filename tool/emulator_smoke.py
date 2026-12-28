@@ -24,6 +24,31 @@ def shell(*args):
     return adb("shell", shlex.join(args))
 
 
+def offline():
+    if shell("getprop", "ro.kernel.qemu") != "1":
+        raise RuntimeError("Only a clean Android emulator is supported")
+    if int(shell("getprop", "ro.build.version.sdk")) >= 26:
+        shell("svc", "wifi", "disable")
+        shell("svc", "data", "disable")
+        return
+    # Nougat's AOSP emulator uses the virtual modem and has no Wi-Fi radio.
+    # svc wifi can crash before returning an answer on that image. Disconnect
+    # from the host console and verify the absence of the default network.
+    answer = adb("emu", "gsm", "data", "unregistered")
+    if "OK" not in answer:
+        raise RuntimeError("Emulator did not disconnect its mobile data")
+    state = ""
+    for _ in range(20):
+        status = shell("dumpsys", "connectivity")
+        state = next((line.strip() for line in status.splitlines()
+                      if "active default network:" in line.lower()), "")
+        if state.lower().split(":")[-1].strip() in {"none", "null", "-1"}:
+            print("Offline emulator confirmed:", state, flush=True)
+            return
+        time.sleep(1)
+    raise RuntimeError("Could not verify offline mode: " + state)
+
+
 def install_update(apk):
     legacy = int(shell("getprop", "ro.build.version.sdk")) < 30
     flags = ["--no-streaming"] if legacy else []
@@ -168,10 +193,7 @@ def check_update(apk):
 
 
 def check():
-    if shell("getprop", "ro.kernel.qemu") != "1":
-        raise RuntimeError("Only a clean Android emulator is supported")
-    shell("svc", "wifi", "disable")
-    shell("svc", "data", "disable")
+    offline()
     start()
     find("Задайте начальный баланс")
     screen("01-first-run")

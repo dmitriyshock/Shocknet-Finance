@@ -5,6 +5,7 @@ import time
 
 from emulator_files import fresh_start, wait_for
 from emulator_smoke import (
+    offline,
     PACKAGE, find, screen, shell, start, tap, tap_scrolled, text, touch, tree,
 )
 
@@ -67,10 +68,7 @@ def check_balance(balance, expenses):
 
 
 def main():
-    if shell("getprop", "ro.kernel.qemu") != "1":
-        raise RuntimeError("Only a clean Android emulator is supported")
-    shell("svc", "wifi", "disable")
-    shell("svc", "data", "disable")
+    offline()
     start()
     find("Задайте начальный баланс")
     add("Доход", "48000", "Salary")
