@@ -28,7 +28,7 @@ void cloudError(BuildContext context, Object error) {
 
 String syncLabel(SfSyncData row) {
   if (row.lastError != null) return cloudReason(row.lastError);
-  if (row.nextPage != null) return t.sf.continue_sync;
+  if (row.nextPage != null) return t.sf.mail_pending;
   if (row.lastSuccess == null) return t.sf.never;
   final date = DateTime.tryParse(row.lastSuccess!)?.toLocal();
   return date == null ? t.sf.never : dateLabel(date, time: true);

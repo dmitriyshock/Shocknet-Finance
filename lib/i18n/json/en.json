@@ -2415,6 +2415,10 @@
     "pending_review": "Check the rows marked for review. They have not been selected automatically.",
     "speech_check": "Check each amount and account against your recording.",
     "speech_edit": "Check amount and account",
-    "review_count": "To verify {{n}}"
+    "review_count": "To verify {{n}}",
+    "mail_stopping": "Finishing the current message…",
+    "mail_paused": "Import paused. Resume manually or at the next scheduled check.",
+    "mail_status": "Import status",
+    "mail_pending": "More mail to check"
   }
 }

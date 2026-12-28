@@ -57,7 +57,11 @@ class GmailSync {
        VALUES(?,?,?,?,?,?)
        ON CONFLICT(id) DO UPDATE SET account_id=excluded.account_id,since=excluded.since,
          until_date=excluded.until_date,senders=excluded.senders,frequency=excluded.frequency,
-         next_page=NULL,cursor=NULL,last_error=NULL
+         next_page=NULL,cursor=NULL,last_error=NULL,last_success=NULL
+       WHERE sf_sync.account_id IS NOT excluded.account_id
+          OR sf_sync.since IS NOT excluded.since
+          OR sf_sync.until_date IS NOT excluded.until_date
+          OR sf_sync.senders IS NOT excluded.senders
     ''',
       [
         session.key,
@@ -121,9 +125,11 @@ class GmailSync {
     int pageLimit = 10,
     Duration timeLimit = const Duration(minutes: 7),
     void Function(MailProgress)? onProgress,
+    bool Function()? shouldStop,
   }) async {
     final lease = CloudLock(db);
     final timer = Stopwatch()..start();
+    bool paused() => timer.elapsed >= timeLimit || shouldStop?.call() == true;
     try {
       return await lease.run(() async {
         final row = await links.link(key);
@@ -252,14 +258,19 @@ class GmailSync {
         String? cursor = row.cursor;
         String? page;
         String? anchor;
+        int scanned = 0;
+        String? prefix;
         final resume = row.nextPage;
         if (resume != null) {
           final progress = jsonDecode(resume) as MailJson;
           page = progress['page'] as String?;
           anchor = progress['anchor'] as String?;
+          scanned = progress['scanned'] as int? ?? 0;
+          prefix = progress['prefix'] as String?;
         }
         int resets = 0;
         for (int count = 0; count < pageLimit;) {
+          if (paused()) return counts(true);
           // Capture the history watermark before a full mailbox scan. Additions
           // arriving on any later page are subsequently seen by history.list.
           final initial = cursor == null;
@@ -277,6 +288,8 @@ class GmailSync {
               if (e.status == 404) cursor = null;
               page = null;
               anchor = null;
+              scanned = 0;
+              prefix = null;
               await db.writeSql(
                 db.sfSync,
                 'UPDATE sf_sync SET cursor=?,next_page=NULL WHERE id=?',
@@ -304,20 +317,50 @@ class GmailSync {
             }
           }
 
-          if (initial && page == null) {
+          // An opaque page token does not freeze Gmail's listing. Reuse an
+          // offset only after checking the exact ordered prefix again. Store
+          // no raw identifiers, senders or subjects of unrelated messages.
+          String digest(int n) => fingerprint('page', ids.take(n));
+          final offset =
+              scanned > 0 && scanned <= ids.length && prefix == digest(scanned)
+              ? scanned
+              : 0;
+          scanned = 0;
+          prefix = null;
+          int completed = offset;
+          Future<void> checkpoint() async {
+            await lease.check();
+            final state = {
+              'page': ?page,
+              'anchor': ?anchor,
+              if (completed > 0) ...{
+                'scanned': completed,
+                'prefix': digest(completed),
+              },
+            };
             await db.writeSql(
               db.sfSync,
               'UPDATE sf_sync SET next_page=? WHERE id=?',
-              [
-                jsonEncode({'anchor': anchor}),
-                key,
-              ],
+              [jsonEncode(state), key],
             );
           }
-          for (final id in ids) {
-            if (timer.elapsed >= timeLimit) return counts(true);
-            await process(id, searchHit: initial);
-            onProgress?.call(counts(true));
+
+          if (initial && page == null && offset == 0) await checkpoint();
+          try {
+            for (final id in ids.skip(offset)) {
+              if (paused()) {
+                await checkpoint();
+                return counts(true);
+              }
+              await process(id, searchHit: initial);
+              completed++;
+              onProgress?.call(counts(true));
+            }
+          } catch (_) {
+            // The failed item is retried. Never move the mailbox watermark
+            // forward until every page has been durably processed.
+            if (completed > offset) await checkpoint();
+            rethrow;
           }
           await lease.check();
           final next = data['nextPageToken'] as String?;
@@ -345,7 +388,7 @@ class GmailSync {
           );
           page = next;
           count++;
-          if (timer.elapsed >= timeLimit) break;
+          if (paused()) break;
         }
         return counts(true);
       });

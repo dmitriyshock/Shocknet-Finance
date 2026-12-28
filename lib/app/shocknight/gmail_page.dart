@@ -24,12 +24,15 @@ class GmailPage extends StatefulWidget {
   State<GmailPage> createState() => _GmailPageState();
 }
 
+enum _MailActivity { authorize, checking, stopping }
+
 class _GmailPageState extends State<GmailPage> {
   late final service = widget.sync ?? GmailSync(CloudLinks(widget.db));
   late final links = service.links;
   late Future<List<(SfSyncData, String?)>> accounts = _list();
-  String? busy;
+  _MailActivity? busy;
   MailProgress? progress;
+  bool get stopping => busy == _MailActivity.stopping;
   @override
   void dispose() {
     if (widget.sync == null) service.close();
@@ -54,13 +57,14 @@ class _GmailPageState extends State<GmailPage> {
   Future<void> check(String key) async {
     if (!mounted) return;
     setState(() {
-      busy = t.sf.checking;
+      busy = _MailActivity.checking;
       progress = null;
     });
     try {
       final result = await service.refresh(
         key,
         interactive: true,
+        shouldStop: () => !mounted || stopping,
         onProgress: (p) {
           if (mounted) setState(() => progress = p);
         },
@@ -68,7 +72,10 @@ class _GmailPageState extends State<GmailPage> {
       if (mounted) {
         inform(
           context,
-          mailResult(result) + (result.more ? '\n${t.sf.keep_importing}' : ''),
+          [
+            mailResult(result),
+            if (result.more) stopping ? t.sf.mail_paused : t.sf.keep_importing,
+          ].join('\n'),
         );
       }
     } catch (e) {
@@ -95,7 +102,7 @@ class _GmailPageState extends State<GmailPage> {
       (ctx) => MailForm(options, initial: row),
     );
     if (form == null || !mounted) return;
-    setState(() => busy = t.sf.authorize);
+    setState(() => busy = _MailActivity.authorize);
     try {
       final key = await service.configure(
         key: row?.id,
@@ -129,14 +136,21 @@ class _GmailPageState extends State<GmailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final status = busy;
+    final status = switch (busy) {
+      _MailActivity.authorize => t.sf.authorize,
+      _MailActivity.checking => t.sf.checking,
+      _MailActivity.stopping => t.sf.mail_stopping,
+      null => null,
+    };
     return PageFrame(
       t.sf.gmail_import,
       body: status != null
           ? BusyBody(
               status,
               detail: progress == null ? null : mailResult(progress!),
-              onStop: () => Navigator.maybePop(context),
+              onStop: busy == _MailActivity.checking
+                  ? () => setState(() => busy = _MailActivity.stopping)
+                  : null,
             )
           : FutureBuilder(
               future: accounts,
@@ -208,7 +222,12 @@ class _GmailPageState extends State<GmailPage> {
                               ],
                             ),
                             const Divider(height: 28),
-                            Text(t.sf.last_success, style: context.caption),
+                            Text(
+                              row.nextPage == null && row.lastError == null
+                                  ? t.sf.last_success
+                                  : t.sf.mail_status,
+                              style: context.caption,
+                            ),
                             const SizedBox(height: 3),
                             Text(
                               syncLabel(row),

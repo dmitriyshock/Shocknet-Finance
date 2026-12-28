@@ -300,6 +300,182 @@ void main() {
     },
   );
 
+  Iterable<String> requested(String mode) => requests
+      .where((r) => r.url.queryParameters['format'] == mode)
+      .map((r) => r.url.pathSegments.last);
+
+  test('Changing only the Gmail job frequency preserves the watermark and last successful refresh', () async {
+    final key = await configure();
+    await sync.refresh(key);
+    final original = await links.link(key);
+    await sync.configure(
+      key: key,
+      account: account,
+      filter: MailFilter(),
+      minutes: 90,
+    );
+    final retained = await links.link(key);
+    expect(jobs.scheduled[key], 90);
+    expect(retained!.lastSuccess, original!.lastSuccess);
+    expect(retained.cursor, '100');
+    requests.clear();
+    await sync.refresh(key);
+    expect(requests.map((r) => r.url.pathSegments.last), ['history']);
+    await sync.configure(
+      key: key,
+      account: account,
+      filter: MailFilter(senders: ['sender@example.test']),
+      automatic: false,
+    );
+    expect((await links.link(key))!.cursor, isNull);
+    expect((await links.link(key))!.lastSuccess, isNull);
+    expect(jobs.scheduled.containsKey(key), isFalse);
+  });
+  test('Stopping a full scan and changing its schedule resumes with the unprocessed message', () async {
+    response = (u) => u.path.endsWith('/messages')
+        ? list(['1', '2', '3'], next: 'next')
+        : fallback(u);
+    final key = await configure();
+    var stop = false;
+    final run = await sync.refresh(
+      key,
+      shouldStop: () => stop,
+      onProgress: (p) => stop = p.imported >= 1,
+    );
+    expect(run.imported, 1);
+    expect(run.more, isTrue);
+    final paused = (await links.link(key))!;
+    final state = jsonDecode(paused.nextPage!);
+    expect(state['scanned'], 1);
+    expect(state['anchor'], '100');
+    expect(paused.lastError, isNull);
+    expect(paused.cursor, isNull);
+    await sync.configure(
+      key: key,
+      account: account,
+      filter: MailFilter(),
+      automatic: false,
+    );
+    expect((await links.link(key))!.nextPage, paused.nextPage);
+    requests.clear();
+    final remainder = await sync.refresh(key, pageLimit: 1);
+    expect(remainder.imported, 2);
+    expect(remainder.skipped, 0);
+    expect(requested('metadata'), ['2', '3']);
+    expect(requested('full'), ['2', '3']);
+    expect(remainder.more, isTrue);
+    expect(jsonDecode((await links.link(key))!.nextPage!)['page'], 'next');
+    response = (u) => u.path.endsWith('/messages') ? list(['4']) : fallback(u);
+    final last = await sync.refresh(key);
+    expect(last.more, isFalse);
+    expect((await links.link(key))!.cursor, '100');
+    expect((await db.select(db.transactions).get()), hasLength(4));
+  });
+  for (final change in [false, true]) {
+    test(
+      'Resume a history page without saving unrelated metadata or skipping new mail, changed = $change',
+      () async {
+        final key = await configure();
+        await sync.refresh(key);
+        const unrelated = 'not_receipt_7';
+        const personalSubject = 'Контрольный заголовок письма';
+        var inserted = false;
+        response = (u) {
+          if (u.path.endsWith('/history')) {
+            return history([if (inserted) '3', unrelated, '2'], '444');
+          }
+          if (u.path.endsWith('/$unrelated')) {
+            return metadata(
+              unrelated,
+              sender: 'other@example.test',
+              subject: personalSubject,
+            );
+          }
+          return fallback(u);
+        };
+        var stop = false;
+        final r = await sync.refresh(
+          key,
+          shouldStop: () => stop,
+          onProgress: (_) => stop = true,
+        );
+        expect(r.skipped, 1);
+        expect(r.more, isTrue);
+        final state = (await links.link(key))!;
+        expect(state.cursor, '100');
+        expect(state.nextPage, isNot(contains('other@example.test')));
+        expect(state.nextPage, isNot(contains(unrelated)));
+        expect(state.nextPage, isNot(contains(personalSubject)));
+        expect(jsonDecode(state.nextPage!)['scanned'], 1);
+        expect(await db.select(db.sfImports).get(), hasLength(1));
+        requests.clear();
+        inserted = change;
+        final resume = await sync.refresh(key);
+        expect(resume.more, isFalse);
+        expect(resume.imported, change ? 2 : 1);
+        expect(requested('metadata'), change ? ['3', unrelated, '2'] : ['2']);
+        expect(requested('full'), change ? ['3', '2'] : ['2']);
+        final latest = (await links.link(key))!;
+        expect(latest.cursor, '444');
+        expect(latest.nextPage, isNull);
+      },
+    );
+  }
+
+  test('A failed attachment is retried and a successfully examined prefix is not downloaded twice', () async {
+    final key = await configure();
+    response = (u) =>
+        u.path.endsWith('/messages') ? list(['1', '2', '3']) : fallback(u);
+    failMessage = '2';
+    await expectLater(sync.refresh(key), throwsA(isA<http.ClientException>()));
+    final failed = (await links.link(key))!;
+    expect(failed.cursor, isNull);
+    expect(jsonDecode(failed.nextPage!)['scanned'], 1);
+    requests.clear();
+    failMessage = null;
+    final resume = await sync.refresh(key);
+    expect(resume.imported, 2);
+    expect(requested('metadata'), ['2', '3']);
+    expect(requested('full'), ['2', '3']);
+    expect(await db.select(db.transactions).get(), hasLength(3));
+    expect((await links.link(key))!.lastError, isNull);
+  });
+  test('A stopped job does not read Gmail or advance a cursor', () async {
+    final key = await configure();
+    requests.clear();
+    expect((await sync.refresh(key, timeLimit: Duration.zero)).more, isTrue);
+    expect(requests, isEmpty);
+    expect((await links.link(key))!.cursor, isNull);
+    expect((await links.link(key))!.lastSuccess, isNull);
+  });
+  test(
+    'A stale history cursor drops the checkpoint before the fallback scan',
+    () async {
+      final key = await configure();
+      await sync.refresh(key);
+      response = (u) => u.path.endsWith('/history')
+          ? history(['2', '3'], '333')
+          : fallback(u);
+      var stop = false;
+      expect(
+        (await sync.refresh(
+          key,
+          shouldStop: () => stop,
+          onProgress: (_) => stop = true,
+        )).more,
+        isTrue,
+      );
+      requests.clear();
+      expired = true;
+      response = (u) =>
+          u.path.endsWith('/messages') ? list(['4']) : fallback(u);
+      final retry = await sync.refresh(key);
+      expect(retry.imported, 1);
+      expect(requested('metadata'), ['4']);
+      expect((await links.link(key))!.nextPage, isNull);
+      expect(await db.select(db.transactions).get(), hasLength(3));
+    },
+  );
   test('DMARC alone cannot authorize an unknown receipt sender', () async {
     response = (uri) {
       if (uri.queryParameters['format'] == 'metadata') {
