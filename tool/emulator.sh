@@ -15,15 +15,20 @@ export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 mkdir -p "$ANDROID_AVD_HOME"
-img='system-images;android-35;default;x86_64'
+api=${EMULATOR_API:-35}
+case "$api" in
+  24|28|33|35|36) ;;
+  *) echo "Unsupported Android API level" >&2; exit 64 ;;
+esac
+img="system-images;android-$api;default;x86_64"
 sdkmanager 'emulator' 'platform-tools' 'build-tools;35.0.0' "$img"
 avdmanager create avd --name phone --package "$img" --device pixel_6 --force \
   --path "$ANDROID_AVD_HOME/phone.avd" <<< no
 test -s "$ANDROID_AVD_HOME/phone.avd/config.ini"
 # The .ini is the emulator's index record. Some avdmanager versions create it
 # outside ANDROID_AVD_HOME even when --path is explicit.
-printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' \
-  "$ANDROID_AVD_HOME/phone.avd" > "$ANDROID_AVD_HOME/phone.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' \
+  "$ANDROID_AVD_HOME/phone.avd" "$api" > "$ANDROID_AVD_HOME/phone.ini"
 emulator -list-avds | grep -Fx phone
 # This temporary key exists only on the emulator runner. Never release its APK.
 work=$(mktemp -d "$RUNNER_TEMP/emulator.XXXXXX")
@@ -53,6 +58,9 @@ for attempt in {1..100}; do
   sleep 3
 done
 test "$(adb -e shell getprop sys.boot_completed | tr -d '\r')" = 1
+actual=$(adb -e shell getprop ro.build.version.sdk | tr -d '\r')
+test "$actual" = "$api"
+echo "Verified Android API $actual, ABI $(adb -e shell getprop ro.product.cpu.abi | tr -d '\r')"
 adb -e shell input keyevent 82
 adb -e shell wm size 900x2160
 adb -e shell wm density 350

@@ -7,6 +7,11 @@ on:
         type: choice
         options: [smoke, documents, backup, export, statement, voice, analytics, ledger, reports, all]
         default: smoke
+      api:
+        description: Android API level for the disposable emulator
+        type: choice
+        options: ['35', '24', '28', '33', '36']
+        default: '35'
       target:
         description: Optional published tag to test when main has moved on (vX.Y.Z)
         type: string
@@ -47,6 +52,7 @@ jobs:
       - name: Verify the release signature and run the selected offline scenario
         env:
           TEST_SUITE: ${{ matrix.suite }}
+          EMULATOR_API: ${{ inputs.api }}
         run: tool/emulator.sh signed
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
