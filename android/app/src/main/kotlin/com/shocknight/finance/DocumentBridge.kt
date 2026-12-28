@@ -27,7 +27,7 @@ internal class DocumentBridge(private val activity: MainActivity) {
 
     private val io = Executors.newSingleThreadExecutor()
     private var channel: MethodChannel? = null
-    private var incoming: Intent? = null
+    private val incoming = ShareInbox()
     private var pending: MethodChannel.Result? = null
     private var limit = normalLimit
     private var output: ByteArray? = null
@@ -78,12 +78,36 @@ internal class DocumentBridge(private val activity: MainActivity) {
         if (granted) record(result) else result.error("microphone", null, null)
     }
 
-    private fun takeResult(): MethodChannel.Result? = pending.also { pending = null }
+    private fun takeResult(): MethodChannel.Result? = pending.also {
+        pending = null
+        notifyShared()
+    }
+
+    private fun notifyShared() {
+        if (pending == null && incoming.hasNext) channel?.invokeMethod("incoming", null)
+    }
 
     fun receive(intent: Intent) {
-        if (intent.action != Intent.ACTION_SEND) return
-        incoming = intent
-        channel?.invokeMethod("incoming", null)
+        if (incoming.offer(intent)) {
+            if (activity.intent === intent) activity.intent = Intent(Intent.ACTION_MAIN)
+            notifyShared()
+        }
+    }
+
+    private fun deliverNext(result: MethodChannel.Result) {
+        // Dart opens one preview at a time. Signal the rest independently of
+        // read success so an unreadable or revoked URI cannot stall the queue.
+        val next = incoming.next()
+        notifyShared()
+        when (next) {
+            null -> result.success(null)
+            ShareInbox.Part.TooMany -> result.error("share_limit", null, null)
+            ShareInbox.Part.Invalid -> result.error("document", null, null)
+            is ShareInbox.Part.Stream -> inBackground(result) { readUri(next.uri, normalLimit) }
+            is ShareInbox.Part.Text -> inBackground(result) {
+                payload(next.mime, next.text.toByteArray())
+            }
+        }
     }
 
     private fun payload(mime: String, data: ByteArray) = mapOf("type" to mime, "bytes" to data)
@@ -129,39 +153,24 @@ internal class DocumentBridge(private val activity: MainActivity) {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun shared(intent: Intent): Map<String, Any> {
-        val uri = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-        if (uri != null) return readUri(uri, normalLimit)
-        val text = requireNotNull(intent.getCharSequenceExtra(Intent.EXTRA_TEXT))
-        require(text.length in 1..2_000_000)
-        return payload("text/plain", text.toString().toByteArray())
-    }
-
     fun attach(messenger: BinaryMessenger) {
         val cache = activity.cacheDir
         cache.listFiles()?.filter { it.name.startsWith("voice-") && it.name.endsWith(".m4a") }?.forEach { it.delete() }
         File(cache, "capture").listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3600000L }
             ?.forEach { it.delete() }
-        if (activity.intent?.action == Intent.ACTION_SEND) incoming = activity.intent
+        activity.intent?.let(::receive)
         channel = MethodChannel(messenger, "com.shocknight.finance/documents")
         channel?.setMethodCallHandler { call, result ->
             if (pending != null) {
-                result.error("busy", null, null)
+                // Pending document pickers own their result. takeResult()
+                // will notify Dart when the new shared files can be read.
+                if (call.method == "incoming") result.success(null)
+                else result.error("busy", null, null)
                 return@setMethodCallHandler
             }
             try {
                 when (call.method) {
-                    "incoming" -> {
-                        val item = incoming
-                        incoming = null
-                        if (item == null) result.success(null)
-                        else {
-                            if (activity.intent === item) activity.intent = Intent(Intent.ACTION_MAIN)
-                            inBackground(result) { shared(item) }
-                        }
-                    }
+                    "incoming" -> deliverNext(result)
                     "photo" -> {
                         val dir = File(cache, "capture").also { it.mkdirs() }
                         val file = File.createTempFile("photo-", ".jpg", dir)
@@ -275,7 +284,7 @@ internal class DocumentBridge(private val activity: MainActivity) {
         io.shutdown()
         channel?.setMethodCallHandler(null)
         channel = null
-        incoming = null
+        incoming.clear()
         pending = null
         output = null
     }

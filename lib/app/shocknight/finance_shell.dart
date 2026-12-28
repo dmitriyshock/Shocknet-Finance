@@ -213,7 +213,11 @@ class FinanceShellState extends State<FinanceShell>
       // Only the Android host advertises receive/share and recording.
     } on PlatformException catch (e) {
       if (mounted) {
-        inform(context, e.code == 'limit' ? t.sf.too_large : t.sf.invalid);
+        inform(context, switch (e.code) {
+          'share_limit' => t.sf.share_limit,
+          'limit' => t.sf.too_large,
+          _ => t.sf.invalid,
+        });
       }
     } catch (e) {
       if (mounted) inform(context, reasonFor(e));

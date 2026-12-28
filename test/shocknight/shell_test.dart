@@ -17,7 +17,7 @@ import 'home_widget_test.dart' show addExample, capture, setupUi, testApp;
 
 class _Files extends DeviceDocuments {
   int opened = 0;
-  DocumentInput? next;
+  final waiting = <DocumentInput>[];
   // Test in a fake clock without spawning the production parsing isolate.
   @override
   Future<List<FinanceDraft>> receipts(
@@ -38,9 +38,10 @@ class _Files extends DeviceDocuments {
   @override
   Future<DocumentInput?> incoming() async {
     opened++;
-    final input = next;
-    next = null;
-    return input;
+    if (waiting.isEmpty) return null;
+    final file = waiting.removeAt(0);
+    if (waiting.isNotEmpty) await received?.call();
+    return file;
   }
 }
 
@@ -99,6 +100,85 @@ void main() {
     },
   );
   testWidgets(
+    'separate shared documents wait for unlock and review one at a time',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 840);
+      addTearDown(tester.view.reset);
+      final docs = _Files();
+      DocumentInput receipt(String store, int amount) => DocumentInput.text(
+        jsonEncode({
+          'format': 'shocknet.import',
+          'version': 1,
+          'operations': [
+            {
+              'merchant': store,
+              'date': dayOf(DateTime.now()).toIso8601String(),
+              'totalMinor': amount,
+              'receipt': true,
+              'accountId': 'sf-card',
+            },
+          ],
+        }),
+      );
+      final lock = AppLockService.instance.isLocked;
+      lock.value = true;
+      docs.waiting.addAll([receipt('Лента', 35621), receipt('Магнит', 15032)]);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: app.MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: app.GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('ru')],
+            home: Navigator(
+              key: navigatorKey,
+              onGenerateRoute: (_) => app.MaterialPageRoute(
+                builder: (_) => FinanceShell(db, documents: docs),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(docs.opened, 0);
+      lock.value = false;
+      await tester.pumpAndSettle();
+      expect(docs.opened, 1);
+      expect(find.text('Лента'), findsOneWidget);
+      expect(find.text('Магнит'), findsNothing);
+      // A third request arrives before the first review closes.
+      docs.waiting.add(receipt('Озон', 7218));
+      await docs.received!();
+      await tester.pumpAndSettle();
+      expect(docs.opened, 1);
+      await tester.tap(find.text(t.sf.save));
+      await tester.pumpAndSettle();
+      expect(docs.opened, 2);
+      expect(find.text('Магнит'), findsOneWidget);
+      expect(find.text('Озон'), findsNothing);
+      // If the app is locked before the next preview, do not read a new URI.
+      lock.value = true;
+      Navigator.of(tester.element(find.text(t.sf.receipt_detail))).pop();
+      await tester.pumpAndSettle();
+      expect(docs.opened, 2);
+      expect(find.text(t.sf.receipt_detail), findsNothing);
+      lock.value = false;
+      await tester.pumpAndSettle();
+      expect(docs.opened, 3);
+      expect(find.text('Озон'), findsOneWidget);
+      await tester.tap(find.text(t.sf.save));
+      await tester.pumpAndSettle();
+      final report = tester.widget<HomePanel>(find.byType(HomePanel)).report;
+      expect(report.expense, 42839);
+      expect(report.entries, hasLength(2));
+      expect(await db.rows('SELECT id FROM sf_receipts'), hasLength(2));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
     'a SEND intent opens the editor in the production Material host, persists once and reports a duplicate',
     (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -153,7 +233,7 @@ void main() {
         }),
       );
       for (var i = 0; i < 2; i++) {
-        docs.next = receipt;
+        docs.waiting.add(receipt);
         await docs.received!();
         await tester.pumpAndSettle();
         expect(find.text(t.sf.receipt_detail), findsOneWidget);
