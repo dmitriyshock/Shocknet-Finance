@@ -10,6 +10,11 @@ on:
         description: Build a universal APK and test it on Android 15
         type: boolean
         default: false
+      suite:
+        description: Optional single scenario for a manual device run
+        type: choice
+        options: [all, smoke, documents, backup, export, statement, voice, analytics, ledger, shares]
+        default: all
       worker_probe:
         description: Test Android WorkManager after process death (isolated emulator, about 40 minutes)
         type: boolean
@@ -73,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [smoke, documents, backup, export, statement, voice, analytics, ledger]
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.suite && inputs.suite != 'all' && format('["{0}"]', inputs.suite) || '["smoke","documents","backup","export","statement","voice","analytics","ledger"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     permissions:

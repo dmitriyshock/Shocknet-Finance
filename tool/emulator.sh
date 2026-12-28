@@ -94,6 +94,7 @@ if [[ "${1:-}" = worker ]]; then
 fi
 case "${TEST_SUITE:-smoke}" in
   ledger) suite=(tool/emulator_ledger.py) ;;
+  shares) suite=(tool/emulator_shares.py) ;;
   smoke) suite=(tool/emulator_smoke.py "$apk") ;;
   documents|backup)
     suite=(tool/emulator_files.py "$TEST_SUITE")

@@ -5,7 +5,7 @@ on:
       suite:
         description: Offline checks to run on a fresh emulator
         type: choice
-        options: [smoke, documents, backup, export, statement, voice, analytics, ledger, reports, all]
+        options: [smoke, documents, backup, export, statement, voice, analytics, ledger, shares, reports, all]
         default: smoke
       api:
         description: Android API level for the disposable emulator
