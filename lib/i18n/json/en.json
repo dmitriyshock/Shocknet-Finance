@@ -2434,6 +2434,11 @@
     "price_select": "Select a point to see its date and store.",
     "price_series": "Price {{index}} of {{count}}",
     "price_per_pack": "Price per pack",
-    "price_per_piece": "Price per piece"
+    "price_per_piece": "Price per piece",
+    "mail_stop_auto": "Turn off background checks",
+    "mail_start_auto": "Resume background checks",
+    "mail_manual_on": "Background checks are off. You can refresh manually.",
+    "mail_auto_on": "Background checks are scheduled.",
+    "google_clear_error": "Connection disabled. Android could not confirm the removal of all stored credentials."
   }
 }

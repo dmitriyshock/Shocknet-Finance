@@ -93,6 +93,28 @@ void main() {
       expect(find.text(t.sf.continue_sync), findsOneWidget);
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
+      final grants = google.grants.length;
+      final checkpoint = (await links.link(key))!.nextPage;
+      google.authorized = false;
+      for (final enable in [false, true]) {
+        final menu = find.byTooltip(t.sf.actions);
+        await tester.ensureVisible(menu);
+        await tester.pumpAndSettle();
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(enable ? t.sf.mail_start_auto : t.sf.mail_stop_auto),
+        );
+        await tester.pumpAndSettle();
+        expect((await links.link(key))!.nextPage, checkpoint);
+        expect((await links.link(key))!.enabled, enable ? 1 : 0);
+        expect(jobs.scheduled[key], enable ? 30 : null);
+        expect(google.grants, hasLength(grants));
+        expect(processed, ['one']);
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+      }
+      google.authorized = true;
       await tester.ensureVisible(find.text(t.sf.continue_sync));
       await tester.pumpAndSettle();
       await tester.tap(find.text(t.sf.continue_sync));

@@ -121,12 +121,28 @@ class _GmailPageState extends State<GmailPage> {
   Future<void> menu(SfSyncData row) async {
     final action = await choose<int>(context, t.sf.actions, {
       0: t.sf.configure,
+      if (row.enabled == 1 || row.accountId != null)
+        3: row.enabled == 1 ? t.sf.mail_stop_auto : t.sf.mail_start_auto,
       1: t.sf.disconnect,
       2: t.sf.revoke,
     });
     if (!mounted || action == null) return;
     if (action == 0) {
       await configure(row);
+      return;
+    }
+    if (action == 3) {
+      final enable = row.enabled == 0;
+      try {
+        await service.setAutomatic(row.id, enabled: enable);
+        if (mounted) {
+          inform(context, enable ? t.sf.mail_auto_on : t.sf.mail_manual_on);
+        }
+      } catch (e) {
+        if (mounted) cloudError(context, e);
+      } finally {
+        refresh();
+      }
       return;
     }
     if (await forgetGoogle(context, links, row.id, revoke: action == 2)) {

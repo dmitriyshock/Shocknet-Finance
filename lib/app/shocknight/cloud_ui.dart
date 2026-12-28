@@ -10,6 +10,7 @@ String cloudReason(String? code) => switch (code) {
   'wrong_account' => t.sf.wrong_account,
   'reauthorize' || 'google_auth' => t.sf.permission_needed,
   'google_setup' => t.sf.google_setup,
+  'local_clear' => t.sf.google_clear_error,
   'permission' => t.sf.no_permission,
   'network' => t.sf.no_network,
   'limit' => t.sf.limit,
@@ -54,7 +55,7 @@ Future<bool> forgetGoogle(
     return true;
   } catch (e) {
     if (context.mounted) cloudError(context, e);
-    return false;
+    return e is ServiceFailure && e.code == 'local_clear';
   }
 }
 

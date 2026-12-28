@@ -76,6 +76,23 @@ class GmailSync {
     return session.key;
   });
 
+  /// Pausing a mailbox must work offline or after permission expiry.
+  /// Never start an interactive grant or scan the inbox from this action.
+  Future<void> setAutomatic(String key, {required bool enabled}) =>
+      CloudLock(db).run(() async {
+        final row = await links.link(key);
+        if (!key.startsWith('gmail:') || row == null) {
+          throw const ServiceFailure('wrong_account');
+        }
+        if (enabled) {
+          if (row.accountId == null) throw const ServiceFailure('account');
+          if (await links.email(key) == null) {
+            throw const ServiceFailure('reauthorize');
+          }
+        }
+        await links.updateJob(key, enabled: enabled, frequency: row.frequency);
+      });
+
   static MailFilter filterFor(SfSyncData row) => MailFilter(
     since: DateTime.tryParse(row.since ?? '')?.toLocal(),
     until: DateTime.tryParse(row.untilDate ?? '')?.toLocal(),

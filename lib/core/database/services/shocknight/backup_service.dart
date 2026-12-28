@@ -260,21 +260,23 @@ class BackupService {
       throw const FormatException('frequency');
     }
     final slot = 'backup.$key';
-    final current = await links.vault.read(slot);
-    if (enabled) {
-      final pass = password ?? current;
-      if (pass == null || !ProtectedFile.validPassword(pass)) {
-        throw const ServiceFailure('backup_password');
-      }
-      await links.vault.put(slot, pass);
+    if (!enabled) {
+      await links.updateJob(key, enabled: false, frequency: minutes);
+      await links.vault.put(slot, null);
+      return;
     }
+    final current = await links.vault.read(slot);
+    final pass = password ?? current;
+    if (pass == null || !ProtectedFile.validPassword(pass)) {
+      throw const ServiceFailure('backup_password');
+    }
+    await links.vault.put(slot, pass);
     try {
-      await links.updateJob(key, enabled: enabled, frequency: minutes);
+      await links.updateJob(key, enabled: true, frequency: minutes);
     } catch (_) {
-      if (enabled) await links.vault.put(slot, current);
+      await links.vault.put(slot, current);
       rethrow;
     }
-    if (!enabled) await links.vault.put(slot, null);
   });
 
   /// A successful upload creates a new immutable version. There is no

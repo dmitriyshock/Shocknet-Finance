@@ -114,39 +114,64 @@ class CloudLinks {
         );
         throw const ServiceFailure('schedule');
       }
-    } else {
-      await jobs.cancel(key);
     }
     await db.writeSql(
       db.sfSync,
-      'UPDATE sf_sync SET frequency=?,enabled=? WHERE id=?',
+      '''UPDATE sf_sync SET frequency=?,enabled=?,
+        last_error=CASE WHEN last_error='schedule' THEN NULL ELSE last_error END
+        WHERE id=?''',
       [frequency, enabled, key],
     );
+    if (!enabled) await _cancelDisabled(key);
   }
 
-  Future<void> disconnect(
-    String key, {
-    bool revoke = false,
-  }) => CloudLock(db).run(() async {
-    final id = await email(key);
-    final service = key.startsWith('gmail:')
-        ? GoogleService.gmail
-        : GoogleService.drive;
-    final keys = <String>{key};
-    if (revoke) {
-      if (id == null) throw const ServiceFailure('reauthorize');
-      await google.revoke(service, id);
-      for (final s in GoogleService.values) {
-        keys.add(googleKey(s, id));
-      }
+  /// Jobs already queued by Android always re-read SQLite on startup.
+  /// Suppress scheduler errors only *after* disabling or removing the row.
+  Future<void> _cancelDisabled(String key) async {
+    try {
+      await jobs.cancel(key);
+    } on Exception {
+      // A stale task will exit before opening Google or the backup password.
     }
-    for (final value in keys) {
-      await db.writeSql(db.sfSync, 'DELETE FROM sf_sync WHERE id=?', [value]);
-      await vault.put('account.$value', null);
-      if (value.startsWith('drive:')) await vault.put('backup.$value', null);
-      await jobs.cancel(value);
-    }
-  });
+  }
+
+  Future<void> disconnect(String key, {bool revoke = false}) => CloudLock(db)
+      .run(() async {
+        final service = key.startsWith('gmail:')
+            ? GoogleService.gmail
+            : GoogleService.drive;
+        final keys = <String>{key};
+        if (revoke) {
+          final id = await email(key);
+          if (id == null) throw const ServiceFailure('reauthorize');
+          await google.revoke(service, id);
+          for (final s in GoogleService.values) {
+            keys.add(googleKey(s, id));
+          }
+        }
+        await db.transaction(() async {
+          for (final value in keys) {
+            await db.writeSql(db.sfSync, 'DELETE FROM sf_sync WHERE id=?', [
+              value,
+            ]);
+          }
+        });
+        var incomplete = false;
+        for (final value in keys) {
+          await _cancelDisabled(value);
+          for (final slot in [
+            'account.$value',
+            if (value.startsWith('drive:')) 'backup.$value',
+          ]) {
+            try {
+              await vault.put(slot, null);
+            } on Exception {
+              incomplete = true;
+            }
+          }
+        }
+        if (incomplete) throw const ServiceFailure('local_clear');
+      });
   static String errorCode(Object e) {
     if (e is ServiceFailure) {
       if (e.status == 429) return 'limit';
@@ -159,6 +184,7 @@ class CloudLinks {
         'cancel',
         'network',
         'google_setup',
+        'local_clear',
         'google_auth',
         'permission',
         'too_large',
