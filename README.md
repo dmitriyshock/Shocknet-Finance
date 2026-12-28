@@ -42,6 +42,6 @@
 
 ## Лицензия и авторство
 
-Shocknet Finance — независимая модификация [Monekin](https://github.com/enrique-lozano/Monekin) от 20–27 декабря 2026 года. Оригинальный проект создали Enrique Lozano / Lozin Technologies и [участники Monekin](https://github.com/enrique-lozano/Monekin/graphs/contributors). Их история Git сохранена. Название, товарные знаки и оригинальная графика Monekin принадлежат правообладателям. [Условия исходного проекта](docs/TERMS_OF_USE.md) относятся к Monekin. Его авторы не отвечают за выпуск и поддержку Shocknet Finance.
+Shocknet Finance — независимая модификация [Monekin](https://github.com/enrique-lozano/Monekin) от 20–28 декабря 2026 года. Оригинальный проект создали Enrique Lozano / Lozin Technologies и [участники Monekin](https://github.com/enrique-lozano/Monekin/graphs/contributors). Их история Git сохранена. Название, товарные знаки и оригинальная графика Monekin принадлежат правообладателям. [Условия исходного проекта](docs/TERMS_OF_USE.md) относятся к Monekin. Его авторы не отвечают за выпуск и поддержку Shocknet Finance.
 
 Исходный код распространяется по [GNU Affero General Public License v3.0](LICENSE) без гарантий. Изменения перечислены в [журнале](CHANGELOG.md). Соответствующие исходники публикуются вместе с каждым установочным APK. Лицензии [шрифтов](assets/notices/fonts.txt) и [компонентов распознавания](docs/OCR.md) сохранены. Для совместимости с первыми сборками идентификатор Android остаётся `com.shocknight.finance`.
