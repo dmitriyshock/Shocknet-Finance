@@ -67,6 +67,11 @@ class ToolAnswer {
       if (income != null) 'income': income,
       if (purchases != null) 'purchases': purchases,
       if (average != null) 'average': average,
+      if (previousExpense != null)
+        'previousPeriod': [
+          isoDay((intent.previous ?? intent.window.shift(-1)).start),
+          isoDay((intent.previous ?? intent.window.shift(-1)).through),
+        ],
       if (previousExpense != null) 'previousExpense': previousExpense,
       if (previousIncome != null) 'previousIncome': previousIncome,
       if (intent.skipOneOff) 'withoutOneOffs': true,
@@ -152,41 +157,46 @@ class AssistantTools {
           if (categories[id]?.parent == '2') ids.add(id);
         }
       }
-      final items = [
-        'get_receipt_items',
-        'get_product_statistics',
-      ].contains(intent.name);
+      final product = normalizeName(intent.product);
+      if (intent.product.isNotEmpty && product.isEmpty) {
+        throw const FormatException('product');
+      }
       var query = normalizeName(intent.query);
       if (name.isNotEmpty && ids.isEmpty) {
         if (query.isNotEmpty) throw const FormatException('category');
         query = name;
       }
       final isOzon = ['ozon', 'озон'].contains(query);
-      final searchItems = items && query.isNotEmpty;
+      final merchantOnly =
+          query.isNotEmpty &&
+          (product.isNotEmpty ||
+              intent.name == 'get_product_statistics' ||
+              intent.name == 'get_receipt_items');
       final filter = ReportFilter(
         categories: ids,
         skipOneOff: intent.skipOneOff,
         subscriptionsOnly:
             intent.subscriptionsOnly || intent.name == 'get_recurring_expenses',
         receiptsOnly: intent.name == 'get_receipts',
-        query: searchItems || isOzon ? '' : query,
+        query: merchantOnly || isOzon ? '' : query,
       );
       Future<FinanceReport> report(ReportWindow period) async {
-        final r = await analytics.report(period, filter: filter, now: now);
-        if (!isOzon) return r;
-        // The category can include other marketplaces, e.g. Wildberries.
-        return FinanceReport(
-          r.window,
-          r.entries
-              .where(
-                (e) =>
-                    RegExp(r'(^| )(ozon|озон)( |$)')
-                        .hasMatch(normalizeName(e.title)),
-              )
-              .toList(),
-          r.accounts,
-          r.categories,
-        );
+        var r = await analytics.report(period, filter: filter, now: now);
+        if (isOzon || merchantOnly) {
+          // A matching product or category is not evidence that the whole
+          // purchase was made in the requested store.
+          final ozon = RegExp(r'(^| )(ozon|озон)( |$)');
+          r = FinanceReport(
+            r.window,
+            r.entries.where((e) {
+              final title = normalizeName(e.title);
+              return isOzon ? ozon.hasMatch(title) : title.contains(query);
+            }).toList(),
+            r.accounts,
+            r.categories,
+          );
+        }
+        return product.isEmpty ? r : r.withProduct(product);
       }
 
       final r = await report(w);
@@ -253,8 +263,7 @@ class AssistantTools {
           );
         case 'get_product_statistics':
         case 'get_receipt_items':
-          bool match(String key) => query.isEmpty || key.contains(query);
-          final products = r.products.where((p) => match(p.key)).toList()
+          final products = r.products.toList()
             ..sort(
               (a, b) => a.count == b.count
                   ? b.minor.compareTo(a.minor)
@@ -262,9 +271,7 @@ class AssistantTools {
             );
           final purchases = {
             for (final e in list)
-              if (e.kind == FlowKind.expense &&
-                  e.details.any((p) => match(p.item.normalized)))
-                e.key,
+              if (e.kind == FlowKind.expense && e.details.isNotEmpty) e.key,
           };
           return ToolAnswer(
             intent,
@@ -294,9 +301,9 @@ class AssistantTools {
             intent,
             const [],
             expense: r.expense,
-            income: r.income,
+            income: product.isEmpty ? r.income : null,
             previousExpense: prior.expense,
-            previousIncome: prior.income,
+            previousIncome: product.isEmpty ? prior.income : null,
           );
         case 'get_summary':
         case 'get_categories':
@@ -305,6 +312,7 @@ class AssistantTools {
           final totals = stores ? r.storeTotals : r.categoryTotals;
           final unfiltered =
               query.isEmpty &&
+              product.isEmpty &&
               ids.isEmpty &&
               !intent.skipOneOff &&
               !intent.subscriptionsOnly;

@@ -104,6 +104,71 @@ void main() {
       );
     },
   );
+  test('compare matching lines only, including mixed baskets, stores, split payments and partial refunds', () async {
+    final prior = await LedgerService(db).save(
+      FinanceDraft(
+        merchant: 'Магнит',
+        date: DateTime(2025, 12, 8),
+        accountId: 'sf-card',
+        source: DraftSource.file,
+        totalMinor: 70100,
+        receipt: true,
+        items: const [
+          LineItem(name: 'Креветки мелкие', totalMinor: 20000),
+          LineItem(name: 'Креветки королевские', totalMinor: 10100),
+          LineItem(name: 'Кофе', totalMinor: 40000),
+        ],
+      ),
+      confirmed: true,
+    );
+    await LedgerService(db).save(
+      FinanceDraft(
+        merchant: 'Магнит',
+        date: DateTime(2025, 12, 10),
+        kind: FlowKind.refund,
+        refundOf: prior.tx,
+        accountId: 'sf-card',
+        source: DraftSource.manual,
+        totalMinor: 20000,
+        receipt: true,
+        items: const [LineItem(name: 'Креветки мелкие', totalMinor: 20000)],
+      ),
+      confirmed: true,
+    );
+    final local = await ask('Сравни расходы на креветки за декабрь и январь');
+    expect(local.expense, 200001);
+    expect(local.previousExpense, 10100);
+    expect(local.income, isNull);
+    expect(local.previousIncome, isNull);
+    expect(local.aggregate()['previousPeriod'], ['2025-12-01', '2025-12-31']);
+    expect(local.aggregate().toString(), isNot(contains('Лента')));
+    final merchant = await ask('Сравни креветки в Ленте за декабрь и январь');
+    expect(merchant.expense, 200001);
+    expect(merchant.previousExpense, 0);
+    final fromProvider = await ask(
+      'Сравни расходы на креветки',
+      call: (name: 'compare_periods', arguments: {'product': 'кревет'}),
+    );
+    expect(fromProvider.expense, 200001);
+    expect(fromProvider.previousExpense, 10100);
+    expect(
+      (await ask('Сколько на креветки в Магните за декабрь')).expense,
+      10100,
+    );
+    expect(
+      (await ask('Сколько потратил на товар «Мыло» в Ленте')).expense,
+      50000,
+    );
+    expect((await ask('Товары из Ozon по частоте')).rows, isEmpty);
+    expect(
+      (await ask(
+        'Креветки',
+        call: (name: 'get_receipt_items', arguments: {'query': 'кревет'}),
+      )).expense,
+      200001,
+    );
+  });
+
   test(
     'product queries do not include other goods or double-count split cards',
     () async {

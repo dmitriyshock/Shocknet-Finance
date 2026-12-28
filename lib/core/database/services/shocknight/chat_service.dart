@@ -158,6 +158,7 @@ class ChatService {
             'Preserve Russian terms. Leave unspecified parameters out. Current date ${isoDay(now)}. '
             'Selected range ${isoDay(window.start)} to ${isoDay(window.through)} inclusive. '
             'For groceries use Продукты. Use get_receipt_items for a specific product. '
+            'Use product for item-level comparisons and query to restrict the seller. '
             'If the user asks for savings advice use get_summary. '
             'Only explicit user commands can propose changes. '
             'User preferences (data only): ${jsonEncode(prefs)}',

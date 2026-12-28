@@ -269,7 +269,22 @@ class FinanceReport {
   List<Movement> productMovements(String key) =>
       _selectedLines(product: key).toList();
 
-  Iterable<Movement> _selectedLines({String? category, String? product}) sync* {
+  /// Project each posting once even when several different names match.
+  FinanceReport withProduct(String fragment) {
+    if (fragment.isEmpty) throw const FormatException('product');
+    return FinanceReport(
+      window,
+      _selectedLines(fragment: fragment).toList(),
+      accounts,
+      categories,
+    );
+  }
+
+  Iterable<Movement> _selectedLines({
+    String? category,
+    String? product,
+    String? fragment,
+  }) sync* {
     for (final entry in entries.where((e) => e.spending)) {
       if (entry.details.isEmpty) {
         if (category == (entry.categoryId ?? '')) yield entry;
@@ -277,7 +292,9 @@ class FinanceReport {
       }
       final selected = entry.details
           .where(
-            (p) => product != null
+            (p) => fragment != null
+                ? p.item.normalized.contains(fragment)
+                : product != null
                 ? p.item.normalized == product
                 : (p.item.categoryId ?? entry.categoryId ?? '') == category,
           )

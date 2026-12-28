@@ -36,7 +36,18 @@ String answerText(ToolAnswer result, String prompt) {
     'categorize_transaction' => t.sf.category,
     _ => t.sf.overview,
   };
-  final query = i.query.isNotEmpty ? '«${i.query}»' : i.category;
+  final query = [
+    if (i.product.isNotEmpty)
+      result.rows.length == 1 &&
+              const [
+                'get_receipt_items',
+                'get_product_statistics',
+              ].contains(i.name)
+          ? result.rows.single.title
+          : '«${i.product}…»',
+    if (i.query.isNotEmpty) '«${i.query}»',
+    if (i.category.isNotEmpty) i.category,
+  ].join(' · ');
   lines.add(
     [
       if (query.isEmpty) heading else query,
@@ -60,10 +71,12 @@ String answerText(ToolAnswer result, String prompt) {
       '${t.sf.difference} · ${t.sf.expenses}',
       result.expense! - result.previousExpense!,
     );
-    amount(
-      '${t.sf.difference} · ${t.sf.income}',
-      result.income! - result.previousIncome!,
-    );
+    if (result.income != null && result.previousIncome != null) {
+      amount(
+        '${t.sf.difference} · ${t.sf.income}',
+        result.income! - result.previousIncome!,
+      );
+    }
     return lines.join('\n');
   }
   if (result.rows.isEmpty &&

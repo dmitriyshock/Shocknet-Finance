@@ -57,7 +57,11 @@ const _arguments = {
   },
   'query': {
     'type': 'string',
-    'description': 'A literal merchant or product fragment in the original language, without prepositions, e.g. кревет, Ozon.',
+    'description': 'A literal store or transaction description in the original language. For a product line use product instead.',
+  },
+  'product': {
+    'type': 'string',
+    'description': 'Match only individual product lines, even in a comparison. Russian fragment, e.g. кревет. Omit for whole baskets.',
   },
   'skipOneOff': {
     'type': 'boolean',
@@ -71,6 +75,10 @@ const _arguments = {
 
 bool _allows(String name, String arg) =>
     name != 'create_transaction' &&
+    (arg != 'product' ||
+        (!editTools.contains(name) &&
+            name != 'get_budgets' &&
+            name != 'get_recurring_expenses')) &&
     (name == 'compare_periods' || (arg != 'from' && arg != 'through'));
 
 final List<JsonObject> financeSchemas = [
@@ -95,6 +103,7 @@ typedef Intent = ({
   ReportWindow? previous,
   String query,
   String category,
+  String product,
   bool skipOneOff,
   bool subscriptionsOnly,
 });
@@ -135,11 +144,21 @@ Intent checkCall(FunctionCall call, ReportWindow selected) {
       ? ReportWindow.range(parse(a), parse(b))
       : null;
   final period = dates('start', 'end') ?? selected;
+  final query = args['query'] as String? ?? '';
+  // Older providers used query to select a product. In a combined
+  // request, product selects lines and query restricts the merchant.
+  final legacyProduct =
+      !args.containsKey('product') && tool == 'get_receipt_items';
+  final product = args['product'] as String? ?? (legacyProduct ? query : '');
+  if (product.isNotEmpty && normalizeName(product).isEmpty) {
+    throw const FormatException('product');
+  }
   return (
     name: tool,
     window: period,
     previous: dates('from', 'through'),
-    query: args['query'] as String? ?? '',
+    query: legacyProduct ? '' : query,
+    product: product,
     category: args['category'] as String? ?? '',
     skipOneOff: args['skipOneOff'] == true,
     subscriptionsOnly: args['subscriptionsOnly'] == true,
@@ -284,8 +303,11 @@ Intent localIntent(String text, ReportWindow selected, DateTime now) {
             ''
       : '';
   String query = quoted ?? product?[0] ?? shop?[0] ?? '';
-  if (query.startsWith('лент') && shop != null) query = 'лент';
-  final isProduct = product != null || has('товар|позици.+чек|наименован');
+  final isProduct =
+      product != null ||
+      has('товар|позици.+чек|наименован') ||
+      (quoted != null &&
+          RegExp(r'(?:на |за )[«"“]', caseSensitive: false).hasMatch(text));
   final search = has(
     'найди|покажи|все операции|список|перевод|операци|покупк.+ в ',
   );
@@ -322,10 +344,21 @@ Intent localIntent(String text, ReportWindow selected, DateTime now) {
                 ? 'search_transactions'
                 : 'get_transactions')
           : 'get_summary');
+  final linesOnly =
+      isProduct &&
+      !editTools.contains(tool) &&
+      tool != 'get_budgets' &&
+      tool != 'get_recurring_expenses';
+  final item = linesOnly && (product != null || quoted != null || shop == null)
+      ? query
+      : '';
+  if (linesOnly) query = shop?[0] ?? '';
+  if (query.startsWith('лент') && shop != null) query = 'лент';
   return (
     name: tool,
     window: period,
     previous: previous,
+    product: item,
     category: category,
     query: query,
     skipOneOff: has(
