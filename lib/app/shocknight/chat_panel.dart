@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:monekin/core/database/services/shocknight/assistant_tools.dart';
+import 'package:monekin/core/database/services/shocknight/chat_filters.dart';
 import 'package:monekin/core/database/services/shocknight/chat_service.dart';
 import 'package:monekin/core/services/shocknight/model_request.dart';
 import 'package:monekin/core/services/shocknight/network.dart';
@@ -140,9 +141,15 @@ class _ChatPanelState extends State<ChatPanel> {
     end();
   }
 
-  Future<void> send(String value, {bool offline = false}) async {
+  Future<void> send(
+    String value, {
+    bool offline = false,
+    SfMessage? retry,
+  }) async {
     if (busy || loading || value.trim().isEmpty) return;
     final q = value.trim();
+    final previous = retry == null ? lastReport(messages) : null;
+    final repeat = retry == null ? null : decodeFilters(retry.data);
     final req = begin();
     FocusScope.of(context).unfocus();
     input.clear();
@@ -160,6 +167,8 @@ class _ChatPanelState extends State<ChatPanel> {
         period,
         selected: offline ? localModel : selected,
         request: req,
+        previous: previous,
+        repeat: repeat,
       );
       req.check();
       if (!mounted) return;
@@ -167,6 +176,7 @@ class _ChatPanelState extends State<ChatPanel> {
         thread!,
         answerText(response, q),
         rows: response.rows,
+        filters: response.change ? null : response.intent,
       );
       if (!mounted) return;
       latest = id;
@@ -478,7 +488,9 @@ class _ChatPanelState extends State<ChatPanel> {
         m,
         key: ValueKey(m.id),
         provider: question != null ? t.sf.local_result : null,
-        retry: !busy && question != null ? () => send(question) : null,
+        retry: !busy && question != null
+            ? () => send(question, retry: m)
+            : null,
         review: can && answer!.drafts.isNotEmpty ? review : null,
         explain:
             can &&

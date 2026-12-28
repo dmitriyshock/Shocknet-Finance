@@ -8,25 +8,34 @@ import 'package:monekin/core/services/shocknight/receipt_parser.dart';
 import 'analytics_service.dart';
 import 'assistant_intents.dart';
 import 'assistant_tools.dart';
+import 'chat_filters.dart';
 import 'queries.dart';
 
 /// Stored rows are presentation data. Never replay a model request, command or
 /// pending approval from restored history.
-String encodeRows(List<AnswerRow> rows) => jsonEncode([
-  for (final row in rows.take(1000))
-    {
-      'label': String.fromCharCodes(cleanText(row.title).runes.take(256)),
-      if (row.minor != null) 'amount': row.minor,
-      if (row.count != null) 'count': row.count,
-      if (row.tx != null) 'tx': row.tx,
-      if (row.detail != null) 'detail': row.detail,
-    },
-]);
+String encodeRows(List<AnswerRow> rows, {Intent? filters}) {
+  final data = [
+    for (final row in rows.take(1000))
+      {
+        'label': String.fromCharCodes(cleanText(row.title).runes.take(256)),
+        if (row.minor != null) 'amount': row.minor,
+        if (row.count != null) 'count': row.count,
+        if (row.tx != null) 'tx': row.tx,
+        if (row.detail != null) 'detail': row.detail,
+      },
+  ];
+  final report = reportFilters(filters);
+  return jsonEncode(
+    report == null ? data : {'v': 1, 'report': report, 'rows': data},
+  );
+}
 
 List<AnswerRow> decodeRows(String? value) {
   if (value == null || value.length > 1024 * 1024) return const [];
   try {
-    final parsed = jsonDecode(value) as List;
+    final root = jsonDecode(value);
+    final parsed =
+        (root is Map && root['v'] == 1 ? root['rows'] : root) as List;
     return [
       for (final raw in parsed.take(1000))
         (
@@ -84,9 +93,16 @@ class ChatHistory {
     String key,
     String text, {
     List<AnswerRow> rows = const [],
+    Intent? filters,
   }) => db.transaction(
-    () =>
-        _record(key, 'assistant', text, rows.isEmpty ? null : encodeRows(rows)),
+    () => _record(
+      key,
+      'assistant',
+      text,
+      rows.isEmpty && filters == null
+          ? null
+          : encodeRows(rows, filters: filters),
+    ),
   );
   Future<String> _record(
     String key,
@@ -141,14 +157,18 @@ class ChatService {
     ReportWindow window, {
     required ModelSelection selected,
     required ModelRequest request,
+    Intent? previous,
+    Intent? repeat,
     DateTime? clock,
   }) async {
     request.check();
     final now = clock ?? DateTime.now();
     final prefs = await instructions();
     final omit = await db.option(omitKey) == '1';
+    final localRead = repeat ?? followUp(question, previous, now);
     FunctionCall? plan;
-    if (selected.provider != AiProvider.local &&
+    if (localRead == null &&
+        selected.provider != AiProvider.local &&
         commandTool(question) == null) {
       final result = await request.run(
         selected: selected,
@@ -174,23 +194,14 @@ class ChatService {
       if (editTools.contains(plan.name)) throw const ServiceFailure('tool');
     }
     request.check();
-    String q = question;
-    if (omit &&
-        commandTool(question) == null &&
-        !RegExp(
-          'включая разов|с учетом разов|с учётом разов',
-          caseSensitive: false,
-        ).hasMatch(question)) {
-      if (plan == null) {
-        q = '$question без разовых';
-      } else {
-        plan = (
-          name: plan.name,
-          arguments: {...plan.arguments, 'skipOneOff': true},
-        );
-      }
-    }
-    final answer = await tools.answer(q, window, call: plan, clock: now);
+    final answer = await tools.answer(
+      question,
+      window,
+      call: plan,
+      clock: now,
+      localRead: localRead,
+      omitOneOff: omit && repeat == null && !includesOneOffs(question),
+    );
     request.check();
     return answer;
   }

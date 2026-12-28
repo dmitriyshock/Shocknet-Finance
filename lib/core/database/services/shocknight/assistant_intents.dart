@@ -233,10 +233,11 @@ Intent localIntent(String text, ReportWindow selected, DateTime now) {
   var period = selected;
   ReportWindow? previous;
   final months = _monthsRe.allMatches(q).take(2).toList();
-  ReportWindow month(RegExpMatch m) {
+  ReportWindow month(RegExpMatch m, {int? fallbackYear}) {
     final index = _months.indexWhere((s) => m[1]!.startsWith(s)) + 1;
     final year =
         int.tryParse(m[2] ?? '') ??
+        fallbackYear ??
         (index > now.month ? now.year - 1 : now.year);
     return ReportWindow.forDate(DateTime(year, index));
   }
@@ -245,7 +246,23 @@ Intent localIntent(String text, ReportWindow selected, DateTime now) {
   if (months.isNotEmpty) {
     period = month(months.last);
     if (months.length == 2) {
-      previous = month(months.first);
+      previous = month(
+        months.first,
+        fallbackYear: int.tryParse(months.last[2] ?? ''),
+      );
+      if (months.first[2] == null &&
+          months.last[2] != null &&
+          previous.start.month == 12 &&
+          period.start.month == 1) {
+        previous = ReportWindow.forDate(DateTime(period.start.year - 1, 12));
+      } else if (months.first[2] != null && months.last[2] == null) {
+        period = month(
+          months.last,
+          fallbackYear:
+              previous.start.year +
+              (previous.start.month == 12 && period.start.month == 1 ? 1 : 0),
+        );
+      }
       if (previous.start.isAfter(period.start)) {
         final saved = period;
         period = previous;
@@ -285,7 +302,9 @@ Intent localIntent(String text, ReportWindow selected, DateTime now) {
       year == null ? now : DateTime(int.parse(year)),
       unit,
     );
-    if (has('прошл|предыдущ') && !compare) period = period.shift(-1);
+    if (has('прошл|предыдущ') && !compare) {
+      period = period.shift(has('позапрошл') ? -2 : -1);
+    }
   }
   final command = commandTool(text);
   final shop = RegExp(

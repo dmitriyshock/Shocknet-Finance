@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:monekin/app/shocknight/answer_card.dart';
 import 'package:monekin/app/shocknight/chat_panel.dart';
 import 'package:monekin/app/shocknight/components.dart';
+import 'package:monekin/core/database/services/shocknight/assistant_intents.dart'
+    as intent;
+import 'package:monekin/core/database/services/shocknight/chat_filters.dart';
 import 'package:monekin/core/database/services/shocknight/chat_service.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 import 'package:monekin/core/services/shocknight/groq.dart';
@@ -148,6 +152,233 @@ void main() {
     );
     expect(sent, hasLength(2));
     expect(await db.select(db.transactions).get(), hasLength(1));
+  });
+  test('filters remain local across a reopened conversation and stop at any change request', () async {
+    final now = DateTime(2026, 1, 18);
+    final period = ReportWindow.forDate(now);
+    final engine = ChatService(db);
+    final ledger = LedgerService(db);
+    for (final (date, amount) in [
+      (DateTime(2025, 12, 29), 42101),
+      (DateTime(2026, 1, 9), 82700),
+    ]) {
+      await ledger.save(
+        FinanceDraft(
+          merchant: 'Лента',
+          date: date,
+          source: DraftSource.file,
+          receipt: true,
+          accountId: 'sf-card',
+          totalMinor: amount + 12345,
+          items: [
+            LineItem(name: 'Креветки королевские', totalMinor: amount),
+            const LineItem(name: 'Мыло', totalMinor: 12345),
+          ],
+        ),
+        confirmed: true,
+      );
+    }
+    await access.keys.add('Модель', 'test_not_a_real_key');
+    await access.enable(AiProvider.groq, 'groq-model');
+    final selection = await access.selected();
+    final req = ModelRequest(access, client: client);
+    const question = 'Сколько на креветки?';
+    final a = await chats.ask(null, question);
+    final result = await engine.calculate(
+      question,
+      period,
+      selected: localModel,
+      request: req,
+      clock: now,
+    );
+    expect(result.expense, 82700);
+    await chats.reply(
+      a.thread,
+      'Итоги',
+      rows: result.rows,
+      filters: result.intent,
+    );
+    await chats.reply(a.thread, 'Комментарий модели, не новый вопрос');
+    final reopened = await ChatHistory(db).read(a.thread);
+    final saved = lastReport(reopened)!;
+    expect(saved.product, 'кревет');
+    expect(saved.window.unit, WindowUnit.month);
+    expect(decodeRows(reopened[1].data).single.minor, 82700);
+    expect(answerForSharing(reopened[1]), isNot(contains('criteria')));
+    final earlier = await engine.calculate(
+      'А за прошлый месяц?',
+      period,
+      selected: selection,
+      request: req,
+      previous: saved,
+      clock: now,
+    );
+    expect(earlier.expense, 42101);
+    expect(earlier.intent.window.start, DateTime(2025, 12));
+    final comparison = await engine.calculate(
+      'Сравни с прошлым месяцем',
+      period,
+      selected: selection,
+      request: req,
+      previous: saved,
+      clock: now,
+    );
+    expect(comparison.previousExpense, 42101);
+    expect(comparison.expense, 82700);
+    expect(answerText(comparison, 'Сравни'), contains('405,99'));
+    expect(answerText(comparison, 'Сравни'), isNot(contains(t.sf.income)));
+    final other = await engine.calculate(
+      'А в Магните?',
+      period,
+      selected: selection,
+      request: req,
+      previous: saved,
+      clock: now,
+    );
+    expect(other.expense, 0);
+    expect(other.intent.query, 'магнит');
+    expect(other.intent.product, 'кревет');
+    final repeat = await engine.calculate(
+      question,
+      ReportWindow.forDate(DateTime(2010)),
+      selected: selection,
+      request: req,
+      repeat: saved,
+      clock: now,
+    );
+    expect(repeat.expense, 82700);
+    expect(sent, isEmpty);
+    final b = await chats.ask(null, 'Это другой диалог');
+    expect(lastReport(await chats.read(b.thread)), isNull);
+    await chats.ask(a.thread, 'Удали расход');
+    await chats.reply(a.thread, 'Сначала выберите операцию');
+    expect(lastReport(await chats.read(a.thread)), isNull);
+    expect(await db.select(db.transactions).get(), hasLength(2));
+    expect(sent, isEmpty);
+  });
+
+  test(
+    'do not read stored actions or malformed ranges, support old messages',
+    () async {
+      final now = DateTime(2026, 1, 2);
+      final period = ReportWindow.forDate(now);
+      final read = intent.localIntent(
+        'Куда у меня уходят деньги?',
+        period,
+        now,
+      );
+      final edit = intent.localIntent('Удали расход на бензин', period, now);
+      const rows = [
+        (title: 'Кофе', minor: 12500, count: 1, tx: null, detail: null),
+      ];
+      final old = encodeRows(rows);
+      expect(decodeRows(old), rows);
+      expect(decodeFilters(old), isNull);
+      expect(decodeFilters(encodeRows(rows, filters: edit)), isNull);
+      expect(followUp('А за прошлый месяц?', edit, now), isNull);
+      expect(followUp('А удали бензин', read, now), isNull);
+      expect(followUp('Добавь 100 за кофе', read, now), isNull);
+      final message = encodeRows(rows, filters: read);
+      for (final mutation in [
+        message.replaceFirst('get_summary', 'delete_transaction'),
+        message.replaceFirst('get_summary', 'create_transaction'),
+        message.replaceFirst('get_summary', 'unknown_tool'),
+        message.replaceFirst('2026-01-31', '2026-02-01'),
+        message.replaceFirst('2026-01-31', 'not_a_day'),
+        message.replaceFirst('start', 'sql'),
+        message.replaceFirst('month', 'not_a_window'),
+        message.substring(0, message.length - 1),
+      ]) {
+        expect(decodeFilters(mutation), isNull, reason: mutation);
+      }
+      final req = ModelRequest(access, client: client);
+      await expectLater(
+        ChatService(db).calculate(
+          'Сводка',
+          period,
+          selected: localModel,
+          request: req,
+          repeat: edit,
+        ),
+        throwsFormatException,
+      );
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(sent, isEmpty);
+    },
+  );
+
+  test(
+    'calendar follow-ups keep categories and user filters until changed',
+    () {
+      final now = DateTime(2026, 1, 17);
+      final w = ReportWindow.forDate(now);
+      final first = intent.localIntent(
+        'Сколько на бензин без разовых?',
+        w,
+        now,
+      );
+      final follow = followUp('А за декабрь?', first, now)!;
+      expect(follow.window.start, DateTime(2025, 12));
+      expect(follow.category, 'Бензин');
+      expect(follow.skipOneOff, isTrue);
+      final again = followUp('А с учётом разовых?', follow, now)!;
+      expect(again.skipOneOff, isFalse);
+      expect(again.category, 'Бензин');
+      final changed = followUp('А на продукты?', again, now)!;
+      expect(changed.category, 'Продукты');
+      expect(changed.window.start, DateTime(2025, 12));
+      expect(
+        followUp('А за позапрошлый месяц?', changed, now)!.window.start,
+        DateTime(2025, 11),
+      );
+      expect(followUp('Сколько я потратил за день?', changed, now), isNull);
+      expect(followUp('Сравни ноябрь и декабрь', changed, now), isNull);
+      final named = intent.localIntent('Сравни ноябрь и декабрь 2022', w, now);
+      expect(named.previous!.start, DateTime(2022, 11));
+      expect(named.window.start, DateTime(2022, 12));
+      final rollover = intent.localIntent(
+        'Сравни декабрь и январь 2023',
+        w,
+        now,
+      );
+      expect(rollover.previous!.start, DateTime(2022, 12));
+      expect(rollover.window.start, DateTime(2023));
+    },
+  );
+
+  testWidgets('a follow-up after reopening uses only the last read filters', (
+    tester,
+  ) async {
+    const first = 'Сколько я потратил на бензин?';
+    final frame = GlobalKey();
+    Widget panel() => testApp(ChatPanel(db, access: access), frame);
+    Future<void> post(String q) async {
+      await tester.enterText(find.byType(TextField).last, q);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(t.sf.send));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(panel());
+    await tester.pumpAndSettle();
+    await post(first);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(panel());
+    await tester.pumpAndSettle();
+    await post('А за прошлый месяц?');
+    final saved = await chats.read((await chats.list()).single.id);
+    expect(saved, hasLength(4));
+    expect(saved.last.content, contains('Бензин'));
+    expect(lastReport(saved)?.category, 'Бензин');
+    expect(
+      lastReport(saved)?.window.start,
+      ReportWindow.forDate(DateTime.now()).shift(-1).start,
+    );
+    expect(sent, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
   for (final width in [320.0, 390.0]) {
     testWidgets('assistant answers, history and draft approval at $width', (

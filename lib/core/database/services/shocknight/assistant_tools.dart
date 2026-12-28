@@ -95,11 +95,32 @@ class AssistantTools {
     String question,
     ReportWindow selected, {
     FunctionCall? call,
+    Intent? localRead,
+    bool omitOneOff = false,
     DateTime? clock,
   }) async {
     final now = clock ?? DateTime.now();
     final device = localIntent(question, selected, now);
-    var intent = call == null ? device : checkCall(call, selected);
+    if (localRead != null &&
+        (call != null ||
+            editTools.contains(localRead.name) ||
+            !toolDescriptions.containsKey(localRead.name))) {
+      throw const FormatException('read_only');
+    }
+    var intent =
+        localRead ?? (call == null ? device : checkCall(call, selected));
+    if (omitOneOff && !editTools.contains(intent.name)) {
+      intent = (
+        name: intent.name,
+        window: intent.window,
+        previous: intent.previous,
+        query: intent.query,
+        product: intent.product,
+        category: intent.category,
+        skipOneOff: true,
+        subscriptionsOnly: intent.subscriptionsOnly,
+      );
+    }
     if (editTools.contains(intent.name) &&
         intent.name != commandTool(question)) {
       throw const FormatException('explicit_command_required');
