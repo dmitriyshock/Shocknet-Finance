@@ -34,3 +34,6 @@ verify_download "$target" signed
 if [[ -n "${PREVIOUS:-}" ]]; then
   verify_download "$PREVIOUS" previous
 fi
+# Subsequent emulator steps may be running a newer revision of main.
+# Pass the verified target package version, including its build number.
+printf '%s\n' "$version" > signed/verified-version

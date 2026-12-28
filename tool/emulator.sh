@@ -35,7 +35,8 @@ if [[ "${1:-}" = worker ]]; then
   grep -Fq 'application-debuggable' <<< "$info"
 elif [[ "${1:-}" = signed ]]; then
   apk=$(find signed -name '*.apk' -print -quit)
-  tool/check_apk.sh "$apk"
+  read -r verified_version < signed/verified-version
+  tool/check_apk.sh "$apk" "$verified_version"
 else
   keytool -genkeypair -keystore "$work/test.jks" -alias local -storepass android \
     -keypass android -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=Local Emulator'
