@@ -11,6 +11,7 @@ import 'package:monekin/core/database/services/shocknight/assistant_intents.dart
 import 'package:monekin/core/database/services/shocknight/chat_filters.dart';
 import 'package:monekin/core/database/services/shocknight/chat_service.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
+import 'package:monekin/core/database/services/user-setting/private_mode_service.dart';
 import 'package:monekin/core/services/shocknight/groq.dart';
 import 'package:monekin/core/services/shocknight/model_request.dart';
 import 'package:monekin/core/services/shocknight/plan_sign_in.dart';
@@ -380,6 +381,62 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
   });
+  testWidgets(
+    'private mode removes chat body, sharing controls, prompts and screen-reader labels',
+    (tester) async {
+      final privacy = PrivateModeService.instance;
+      addTearDown(() => privacy.setPrivateMode(false));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      const question = 'Кофе за 473 рубля';
+      const reply = 'Итого 473 ₽';
+      final chat = await chats.ask(null, question);
+      await chats.reply(chat.thread, reply);
+      final frame = GlobalKey();
+      privacy.setPrivateMode(true);
+      await tester.pumpWidget(
+        testApp(ChatPanel(db, access: access), frame, night: true, scale: 1.2),
+      );
+      await tester.pumpAndSettle();
+      String spokenText() => tester.semantics
+          .simulatedAccessibilityTraversal()
+          .expand((n) => [n.label, n.value, n.hint, n.tooltip])
+          .join(' ');
+      void hidden() {
+        expect(find.text(t.sf.hidden_chat), findsOneWidget);
+        expect(find.textContaining('473', skipOffstage: false), findsNothing);
+        expect(spokenText(), isNot(contains('473')));
+        expect(spokenText(), contains(t.sf.hidden_chat));
+        expect(find.byTooltip(t.sf.copy), findsNothing);
+        expect(find.byType(TextField), findsNothing);
+      }
+
+      hidden();
+      await capture(tester, frame, 'private-chat-320');
+      await tester.tap(find.text(t.sf.private_off));
+      await tester.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      expect(find.text(reply), findsOneWidget);
+      expect(spokenText(), contains(question));
+      expect(spokenText(), contains(reply));
+      await tester.enterText(find.byType(TextField), 'новый вопрос 473');
+      await tester.pumpAndSettle();
+      privacy.setPrivateMode(true);
+      await tester.pumpAndSettle();
+      hidden();
+      await tester.tap(find.text(t.sf.private_off));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'новый вопрос 473',
+      );
+      expect(sent, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
   for (final width in [320.0, 390.0]) {
     testWidgets('assistant answers, history and draft approval at $width', (
       tester,

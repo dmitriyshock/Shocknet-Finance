@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:monekin/core/database/services/shocknight/assistant_tools.dart';
 import 'package:monekin/core/database/services/shocknight/chat_filters.dart';
 import 'package:monekin/core/database/services/shocknight/chat_service.dart';
+import 'package:monekin/core/database/services/user-setting/private_mode_service.dart';
 import 'package:monekin/core/services/shocknight/model_request.dart';
 import 'package:monekin/core/services/shocknight/network.dart';
 
@@ -504,6 +505,36 @@ class _ChatPanelState extends State<ChatPanel> {
 
   @override
   Widget build(BuildContext context) {
+    // Money can appear anywhere in a user question or a streamed answer.
+    // Replace the view, including its semantics and sharing controls. Keep the
+    // selected thread and unsent question in this state until it is visible.
+    final privacy = PrivateModeService.instance;
+    return StreamBuilder<bool>(
+      stream: privacy.privateModeStream,
+      initialData: privacy.hidden,
+      builder: (ctx, state) {
+        if (state.data == true || privacy.hidden) {
+          return Center(
+            child: SingleChildScrollView(
+              child: EmptyNotice(
+                Icons.visibility_off_outlined,
+                t.sf.hidden_chat,
+                t.sf.hidden_chat_info,
+                action: FilledButton.tonalIcon(
+                  onPressed: () => privacy.setPrivateMode(false),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: Text(t.sf.private_off),
+                ),
+              ),
+            ),
+          );
+        }
+        return _conversationView(ctx);
+      },
+    );
+  }
+
+  Widget _conversationView(BuildContext context) {
     final local = selected.provider == AiProvider.local;
     return Column(
       children: [

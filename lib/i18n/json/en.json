@@ -2445,6 +2445,8 @@
     "inbox_subject": "Search titles",
     "inbox_more": "Show more",
     "inbox_none": "Nothing found",
-    "inbox_again": "Try a different query or clear your search."
+    "inbox_again": "Try a different query or clear your search.",
+    "hidden_chat": "Conversation hidden",
+    "hidden_chat_info": "Messages can contain amounts. Showing this conversation will show amounts across the app."
   }
 }
