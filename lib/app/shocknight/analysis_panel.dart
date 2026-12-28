@@ -144,10 +144,7 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
 
   void _product(FinanceReport report, ProductPoint product) {
     final prices = report.priceHistory(product.key);
-    final records = report.entries.where(
-      (e) =>
-          e.spending && e.details.any((d) => d.item.normalized == product.key),
-    );
+    final records = report.productMovements(product.key);
     sheet<void>(
       context,
       (ctx) => ConstrainedBox(
@@ -221,14 +218,8 @@ class _AnalysisPanelState extends State<AnalysisPanel> {
     return [
       SpendingPanel(
         report,
-        onCategory: (s) => _open(
-          report,
-          s.label,
-          report.entries.where(
-            (e) =>
-                e.spending && e.matchesCategory(s.category!, report.categories),
-          ),
-        ),
+        onCategory: (s) =>
+            _open(report, s.label, report.categoryMovements(s.category!)),
       ),
       Panel(
         child: Row(

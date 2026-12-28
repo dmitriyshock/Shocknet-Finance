@@ -125,6 +125,93 @@ void main() {
       expect(report.forecast(asOf), isNull);
     },
   );
+  test('every category and product opens only its allocated shares on both accounts', () async {
+    await ledger.saveBatch([income, transfer, purchase]);
+    final report = await stats.report(period, now: asOf);
+    for (final slice in report.categoryTotals) {
+      final rows = report.categoryMovements(slice.category!);
+      expect(rows, hasLength(2));
+      expect(rows.map((e) => e.accountId).toSet(), {'sf-card', 'sf-cash'});
+      expect(rows.every((e) => e.categoryId == slice.category), isTrue);
+      expect(MinorUnits.sum(rows.map((e) => -e.amount)), slice.minor);
+      expect(MinorUnits.sum(rows.map((e) => -e.actualAmount)), 250001);
+      expect(rows.every((e) => e.details.length == 1), isTrue);
+    }
+    for (final product in report.products) {
+      final rows = report.productMovements(product.key);
+      expect(MinorUnits.sum(rows.map((e) => e.expenseMinor)), product.minor);
+      expect(
+        rows.every((e) => e.details.single.item.normalized == product.key),
+        isTrue,
+      );
+    }
+    expect(report.categoryMovements('2'), isEmpty);
+    expect(report.productMovements('other'), isEmpty);
+  });
+
+  test(
+    'product contributions group repeated lines and subtract a partial refund',
+    () async {
+      final original = await ledger.save(
+        purchase.copyWith(
+          payments: [],
+          items: const [
+            LineItem(name: 'Креветки', totalMinor: 150001, categoryId: '2_4'),
+            LineItem(name: 'Креветки', totalMinor: 50000, categoryId: '2_4'),
+            LineItem(name: 'Мыло', totalMinor: 50000, categoryId: '6_6'),
+          ],
+        ),
+      );
+      await ledger.save(
+        income.copyWith(
+          kind: FlowKind.refund,
+          refundOf: original.tx,
+          totalMinor: 100000,
+          merchant: 'Лента',
+        ),
+      );
+      final report = await stats.report(period, now: asOf);
+      final rows = report.productMovements('креветки');
+      expect(rows, hasLength(2));
+      expect(
+        rows.where((e) => e.kind == FlowKind.expense).single.amount,
+        -200001,
+      );
+      expect(rows.where((e) => e.kind == FlowKind.refund).single.amount, 80000);
+      expect(
+        rows.map((e) => e.id),
+        report.categoryMovements('2_4').map((e) => e.id),
+      );
+      expect(MinorUnits.sum(rows.map((e) => e.expenseMinor)), 120001);
+      expect(report.expense, 150001);
+    },
+  );
+
+  test('unitemized purchases drill down once alongside a category of the same name', () async {
+    await ledger.saveBatch([
+      purchase,
+      income.copyWith(
+        kind: FlowKind.expense,
+        categoryId: '2',
+        merchant: 'Рынок',
+        totalMinor: 4500,
+      ),
+    ]);
+    final report = await stats.report(period, now: asOf);
+    expect(report.categoryMovements('2').single.amount, -4500);
+    expect(report.categoryMovements('2').single.title, 'Рынок');
+    expect(report.categoryMovements('2_4'), hasLength(2));
+    expect(report.productMovements('рынок'), isEmpty);
+    for (final slice in report.categoryTotals) {
+      expect(
+        MinorUnits.sum(
+          report.categoryMovements(slice.category!).map((e) => e.expenseMinor),
+        ),
+        slice.minor,
+      );
+    }
+  });
+
   test(
     'split allocations preserve the exact category and account marginals',
     () async {

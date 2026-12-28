@@ -135,13 +135,7 @@ class HomePanel extends StatelessWidget {
           report,
           compact: true,
           onCategory: (s) {
-            final entries = report.entries
-                .where(
-                  (e) =>
-                      e.spending &&
-                      e.matchesCategory(s.category!, report.categories),
-                )
-                .toList();
+            final entries = report.categoryMovements(s.category!);
             RouteUtils.pushRoute(
               MovementsPage(db, s.label, entries, report.categories),
             );

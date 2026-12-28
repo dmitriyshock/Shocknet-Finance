@@ -146,13 +146,6 @@ extension MovementLabels on Movement {
   bool get spending => kind == FlowKind.expense || kind == FlowKind.refund;
   String get key => receiptId ?? id;
   int get expenseMinor => spending ? -amount : 0;
-  bool matchesCategory(String category, Map<String, CategoryInfo> categories) {
-    bool match(String? id) =>
-        id == category || categories[id]?.parent == category;
-    return details.isEmpty
-        ? match(categoryId)
-        : details.any((p) => match(p.item.categoryId));
-  }
 }
 
 class FinanceReport {
@@ -230,6 +223,51 @@ class FinanceReport {
           count: distinct[k]!.length,
         ),
     ]..sort((a, b) => b.minor.compareTo(a.minor));
+  }
+
+  /// Drill-down rows show only their contribution to the selected slice.
+  /// The original transaction id and amount still open the whole payment.
+  List<Movement> categoryMovements(String id) =>
+      _selectedLines(category: id).toList();
+  List<Movement> productMovements(String key) =>
+      _selectedLines(product: key).toList();
+
+  Iterable<Movement> _selectedLines({String? category, String? product}) sync* {
+    for (final entry in entries.where((e) => e.spending)) {
+      if (entry.details.isEmpty) {
+        if (category == (entry.categoryId ?? '')) yield entry;
+        continue;
+      }
+      final selected = entry.details
+          .where(
+            (p) => product != null
+                ? p.item.normalized == product
+                : (p.item.categoryId ?? entry.categoryId ?? '') == category,
+          )
+          .toList();
+      if (selected.isEmpty) continue;
+      final ids = selected
+          .map((p) => p.item.categoryId ?? entry.categoryId)
+          .toSet();
+      yield (
+        id: entry.id,
+        accountId: entry.accountId,
+        account: entry.account,
+        destinationId: entry.destinationId,
+        date: entry.date,
+        title: entry.title,
+        notes: entry.notes,
+        kind: entry.kind,
+        categoryId: ids.length == 1 ? ids.single : null,
+        amount: -MinorUnits.sum(selected.map((p) => p.amount)),
+        actualAmount: entry.actualAmount,
+        source: entry.source,
+        oneOff: entry.oneOff,
+        subscription: entry.subscription,
+        receiptId: entry.receiptId,
+        details: selected,
+      );
+    }
   }
 
   List<ProductPoint> _products() {
