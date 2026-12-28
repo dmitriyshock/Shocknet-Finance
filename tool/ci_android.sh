@@ -16,7 +16,7 @@ dart run build_runner build
 dart format --output=none --set-exit-if-changed \
   lib/app/shocknight lib/core/database/services/shocknight \
   lib/core/services/shocknight lib/core/models/imports \
-  lib/core/database/utils/{minor_units,money_rows}.dart test/shocknight tool/worker_probe.dart
+  lib/core/database/utils/{finance_indexes,minor_units,money_rows}.dart test/shocknight tool/worker_probe.dart
 flutter analyze --no-pub --no-fatal-infos
 flutter test --no-pub --concurrency=2 --reporter expanded
 

@@ -33,6 +33,7 @@ import 'package:monekin/core/utils/logger.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'utils/finance_indexes.dart';
 import 'utils/minor_units.dart';
 export 'utils/minor_units.dart';
 
@@ -248,6 +249,7 @@ class AppDB extends _$AppDB {
         // single call covers both fresh installs and databases that just
         // gained the taxonomy tables via a migration (it no-ops otherwise).
         await TaxonomyService.instance.ensureSeeded();
+        await ensureFinanceIndexes(this);
 
         Logger.printDebug('DB Opened!');
       },
