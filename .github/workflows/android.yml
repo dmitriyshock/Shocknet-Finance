@@ -73,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [smoke, documents, backup]
+        suite: [smoke, documents, backup, export, statement, voice, analytics]
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     permissions:
@@ -89,6 +89,13 @@ jobs:
           path: unsigned
           github-token: ${{ github.token }}
           run-id: ${{ inputs.reuse || github.run_id }}
+      - name: Prepare PDF text verification
+        if: matrix.suite == 'export'
+        run: |
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get -q update
+            sudo apt-get -qy install --no-install-recommends poppler-utils
+          fi
       - name: Test installed Android APK offline
         env:
           TEST_SUITE: ${{ matrix.suite }}

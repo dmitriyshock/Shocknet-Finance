@@ -155,7 +155,7 @@ def save_copy():
     return files[0]
 
 
-def check_backup():
+def check_backup(upgrade=None):
     send_example("Магнит", 42050)
     open_backups()
     name = save_copy()
@@ -176,6 +176,13 @@ def check_backup():
     assert "Лента" not in labels and "420,50₽" in labels, "Recovery did not replace history"
     screen("restored")
     print("Recovery restored the original payment and removed only the later addition", flush=True)
+    if upgrade is not None:
+        # Keep the original encrypted undo file and its Android Keystore key.
+        # The newer build must be able to read a snapshot created before the
+        # introduction of the two-slot recovery scheme.
+        result = adb("install", "-r", upgrade, timeout=100)
+        assert "Success" in result, "The package manager refused an in-place install"
+        print("Installed new APK over the recovered previous release", flush=True)
     fresh_start()
     open_backups()
     tap("До последнего восстановления", exact=False)
@@ -186,6 +193,8 @@ def check_backup():
     tap("Операции")
     find("Магнит")
     find("Лента")
+    labels = re.sub(r"\s", "", " ".join(text(n) for n in tree().iter("node")))
+    assert "420,50₽" in labels and "175₽" in labels, "Undo changed original amounts"
     screen("undo")
     print("The encrypted pre-restore safety copy survived restart and restored both payments", flush=True)
 
@@ -197,7 +206,12 @@ def main():
     shell("svc", "data", "disable")
     start()
     find("Задайте начальный баланс")
-    {"documents": check_documents, "backup": check_backup}[sys.argv[1]]()
+    if sys.argv[1] == "backup":
+        check_backup(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif sys.argv[1] == "documents":
+        check_documents()
+    else:
+        raise ValueError("Unsupported test suite")
 
 
 if __name__ == "__main__":

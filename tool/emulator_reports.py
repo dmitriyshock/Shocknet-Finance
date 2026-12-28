@@ -218,6 +218,51 @@ def check_transcript():
     print("Voice entry did not record without a key, cancellation left an empty ledger", flush=True)
 
 
+def check_analytics():
+    # Two distinct fiscal receipts. Only the shrimp line of the larger one is
+    # attributable to this product. The detail link must return to the correct
+    # receipt and show its whole amount, including the unrelated line.
+    synthetic_receipt()
+    share(json.dumps({"format": "shocknet.import", "version": 1, "operations": [{
+        "merchant": "Магнит", "totalMinor": 221086, "receipt": True, "accountId": "sf-card",
+        "date": datetime.now().strftime("%Y-%m-%dT09:30:00"),
+        "fn": "0000000000000002", "fd": "18", "fp": "100202",
+        "items": [
+            {"name": "Креветки", "priceMinor": 221086, "totalMinor": 221086},
+        ],
+    }]}, separators=(",", ":"), ensure_ascii=False))
+    find("Магнит")
+    fresh_start()
+    tap("Аналитика")
+    find("Структура расходов")
+    tap("Товары")
+    product = find("Креветки")
+    assert "4211,11₽" in re.sub(r"\s", "", text(product)), "Unrelated goods counted in product"
+    screen("01-product")
+    touch(product)
+    find("Динамика цены")
+    find("Изменение за период")
+    labels = re.sub(r"\s", "", " ".join(text(n) for n in tree().iter("node")))
+    for amount in ("2000,25₽", "2210,86₽", "+210,61₽"):
+        assert amount in labels, "Price or difference is incorrect: " + amount
+    screen("02-change")
+    tap("Минимум")
+    first = find("Открыть покупку")
+    assert "Лента" in text(first), "Minimum must point to Lenta"
+    assert "2000,25₽" in re.sub(r"\s", "", text(first))
+    tap("Следующая цена")
+    assert "Магнит" in text(find("Открыть покупку")), "Next price is for a different receipt"
+    tap("Предыдущая цена")
+    screen("03-selection")
+    touch(find("Открыть покупку"))
+    find("Детали чека")
+    find("Лента")
+    labels = re.sub(r"\s", "", " ".join(text(n) for n in tree().iter("node")))
+    assert "2500,55₽" in labels, "Linked receipt must show its full amount"
+    screen("04-receipt")
+    print("Product totals, price difference, selection and linked whole receipt verified", flush=True)
+
+
 def main():
     if shell("getprop", "ro.kernel.qemu") != "1":
         raise RuntimeError("Only a clean Android emulator is supported")
@@ -225,7 +270,8 @@ def main():
     shell("svc", "data", "disable")
     start()
     find("Задайте начальный баланс")
-    {"statement": check_statement, "export": check_export, "voice": check_transcript}[sys.argv[1]]()
+    {"statement": check_statement, "export": check_export, "voice": check_transcript,
+     "analytics": check_analytics}[sys.argv[1]]()
 
 
 if __name__ == "__main__":

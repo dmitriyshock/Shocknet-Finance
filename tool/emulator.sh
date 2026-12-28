@@ -72,8 +72,13 @@ if [[ "${1:-}" = worker ]]; then
 fi
 case "${TEST_SUITE:-smoke}" in
   smoke) suite=(tool/emulator_smoke.py "$apk") ;;
-  documents|backup) suite=(tool/emulator_files.py "$TEST_SUITE") ;;
-  export|statement|voice) suite=(tool/emulator_reports.py "$TEST_SUITE") ;;
+  documents|backup)
+    suite=(tool/emulator_files.py "$TEST_SUITE")
+    if [[ "$TEST_SUITE" = backup && "$first" != "$apk" ]]; then
+      suite+=("$apk")
+    fi
+    ;;
+  export|statement|voice|analytics) suite=(tool/emulator_reports.py "$TEST_SUITE") ;;
   *) exit 64 ;;
 esac
 if ! python3 "${suite[@]}"; then

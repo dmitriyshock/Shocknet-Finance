@@ -2,6 +2,8 @@
 # the unsigned app. A successful build alone does not qualify.
 [.jobs[] | select(.conclusion == "success") | .name] as $completed |
 (if $tag == "v1.0.0" then ["verify", "device"]
- else ["verify", "device (smoke)", "device (documents)", "device (backup)"]
+ elif $tag == "v1.0.1" then ["verify", "device (smoke)", "device (documents)", "device (backup)"]
+ else ["verify", "device (smoke)", "device (documents)", "device (backup)",
+       "device (export)", "device (statement)", "device (voice)", "device (analytics)"]
  end) as $required |
 ($required - $completed | length) == 0
