@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private val documents = DocumentBridge(this)
     private val google = GoogleAccess(this, this)
+    private val dictation = OnDeviceDictation(this)
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
@@ -44,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
         PaperReader(applicationContext).attach(messenger)
         documents.attach(messenger)
         google.attach(messenger)
+        dictation.attach(messenger)
         FinanceJobs.attach(applicationContext, messenger)
     }
 
@@ -53,11 +55,13 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onStop() {
+        dictation.cancel()
         documents.cancelRecording()
         super.onStop()
     }
 
     override fun onDestroy() {
+        dictation.close()
         documents.close()
         super.onDestroy()
     }

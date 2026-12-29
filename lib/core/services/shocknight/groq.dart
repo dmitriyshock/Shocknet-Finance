@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import 'documents.dart';
 import 'network.dart';
+import 'receipt_parser.dart' show cleanText;
 import 'secret_vault.dart';
 
 enum GroqPurpose { voice, chat }
@@ -179,9 +180,11 @@ class GroqApi {
       timeout: const Duration(seconds: 100),
     );
     final text = response['text'];
-    if (text is! String || text.trim().isEmpty || text.length > 12000) {
+    if (text is! String || text.length > 12000) {
       throw const ServiceFailure('speech');
     }
-    return text.trim();
+    final result = cleanText(text);
+    if (result.isEmpty) throw const ServiceFailure('speech');
+    return result;
   }
 }

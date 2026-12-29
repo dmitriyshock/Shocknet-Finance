@@ -34,6 +34,8 @@ internal class DocumentBridge(private val activity: MainActivity) {
     private var cameraFile: File? = null
     private var audioFile: File? = null
     private var recorder: MediaRecorder? = null
+    private var microphoneRequest: MethodChannel.Result? = null
+    private var microphoneCancelled = false
 
     private val camera = activity.registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val result = takeResult()
@@ -74,8 +76,18 @@ internal class DocumentBridge(private val activity: MainActivity) {
     }
 
     private val permission = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val result = takeResult() ?: return@registerForActivityResult
-        if (granted) record(result) else result.error("microphone", null, null)
+        // An Activity can stop with the permission sheet still open. Keep
+        // ownership of its result until Android responds, but never start a
+        // new recording from a cancelled request or a stale callback.
+        val request = microphoneRequest ?: return@registerForActivityResult
+        microphoneRequest = null
+        if (pending !== request) return@registerForActivityResult
+        takeResult()
+        when {
+            microphoneCancelled -> request.error("record_cancelled", null, null)
+            granted -> record(request)
+            else -> request.error("microphone", null, null)
+        }
     }
 
     private fun takeResult(): MethodChannel.Result? = pending.also {
@@ -161,6 +173,11 @@ internal class DocumentBridge(private val activity: MainActivity) {
         activity.intent?.let(::receive)
         channel = MethodChannel(messenger, "com.shocknight.finance/documents")
         channel?.setMethodCallHandler { call, result ->
+            if (call.method == "cancel") {
+                cancelRecording()
+                result.success(null)
+                return@setMethodCallHandler
+            }
             if (pending != null) {
                 // Pending document pickers own their result. takeResult()
                 // will notify Dart when the new shared files can be read.
@@ -206,18 +223,17 @@ internal class DocumentBridge(private val activity: MainActivity) {
                             record(result)
                         } else {
                             pending = result
+                            microphoneRequest = result
+                            microphoneCancelled = false
                             permission.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     }
                     "stop" -> finishRecording(result)
-                    "cancel" -> {
-                        cancelRecording()
-                        result.success(null)
-                    }
                     else -> result.notImplemented()
                 }
             } catch (_: Exception) {
                 pending = null
+                microphoneRequest = null
                 output = null
                 cameraFile?.delete()
                 cameraFile = null
@@ -273,6 +289,7 @@ internal class DocumentBridge(private val activity: MainActivity) {
     }
 
     fun cancelRecording() {
+        if (microphoneRequest != null) microphoneCancelled = true
         runCatching { recorder?.release() }
         recorder = null
         audioFile?.delete()
@@ -285,6 +302,7 @@ internal class DocumentBridge(private val activity: MainActivity) {
         channel?.setMethodCallHandler(null)
         channel = null
         incoming.clear()
+        microphoneRequest = null
         pending = null
         output = null
     }
