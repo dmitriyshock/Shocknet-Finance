@@ -25,6 +25,11 @@ sdkmanager 'emulator' 'platform-tools' 'build-tools;35.0.0' "$img"
 avdmanager create avd --name phone --package "$img" --device pixel_6 --force \
   --path "$ANDROID_AVD_HOME/phone.avd" <<< no
 test -s "$ANDROID_AVD_HOME/phone.avd/config.ini"
+if [[ "${TEST_SUITE:-}" = auth ]]; then
+  test "$api" = 35
+  sed -i '/^hw.fingerprint[[:space:]]*=/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+  echo 'hw.fingerprint = yes' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+fi
 # The .ini is the emulator's index record. Some avdmanager versions create it
 # outside ANDROID_AVD_HOME even when --path is explicit.
 printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-%s\n' \
@@ -96,6 +101,7 @@ elif [[ "${1:-}" = recorder ]]; then
   exit 0
 fi
 case "${TEST_SUITE:-smoke}" in
+  auth) suite=(tool/emulator_auth.py) ;;
   ledger) suite=(tool/emulator_ledger.py) ;;
   shares) suite=(tool/emulator_shares.py) ;;
   smoke) suite=(tool/emulator_smoke.py "$apk") ;;
