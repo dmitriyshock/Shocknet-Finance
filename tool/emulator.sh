@@ -33,7 +33,7 @@ emulator -list-avds | grep -Fx phone
 # This temporary key exists only on the emulator runner. Never release its APK.
 work=$(mktemp -d "$RUNNER_TEMP/emulator.XXXXXX")
 trap 'adb -e emu kill || true; rm -rf -- "$work"' EXIT
-if [[ "${1:-}" = worker ]]; then
+if [[ "${1:-}" = worker || "${1:-}" = recorder ]]; then
   apk=build/app/outputs/flutter-apk/app-debug.apk
   info=$("$sdk/build-tools/35.0.0/aapt" dump badging "$apk")
   grep -Fq "name='com.shocknight.finance.debug'" <<< "$info"
@@ -90,6 +90,9 @@ fi
 adb -e logcat -c
 if [[ "${1:-}" = worker ]]; then
   python3 tool/emulator_worker.py
+  exit 0
+elif [[ "${1:-}" = recorder ]]; then
+  python3 tool/emulator_recorder.py
   exit 0
 fi
 case "${TEST_SUITE:-smoke}" in

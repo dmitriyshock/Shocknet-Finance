@@ -19,6 +19,10 @@ on:
         description: Test Android WorkManager after process death (isolated emulator, about 40 minutes)
         type: boolean
         default: false
+      recorder_probe:
+        description: Check Android recording permissions, file format and cleanup without Groq
+        type: boolean
+        default: false
       reuse:
         description: Optional trusted run ID to retest its unsigned build
         type: string
@@ -26,16 +30,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-${{ github.event_name }}-${{ github.ref }}
+  group: android-${{ github.event_name }}-${{ github.ref }}-${{ inputs.worker_probe && 'worker' || inputs.recorder_probe && 'recorder' || 'build' }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   verify:
-    if: github.event_name != 'workflow_dispatch' || inputs.worker_probe || !inputs.reuse
+    if: github.event_name != 'workflow_dispatch' || inputs.worker_probe || inputs.recorder_probe || !inputs.reuse
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.worker_probe && 'worker' || (startsWith(github.ref, 'refs/tags/') || inputs.device) && 'release' || 'debug' }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.worker_probe && 'worker' || github.event_name == 'workflow_dispatch' && inputs.recorder_probe && 'recorder' || (startsWith(github.ref, 'refs/tags/') || inputs.device) && 'release' || 'debug' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -55,23 +59,26 @@ jobs:
       - name: Verify the Android scheduler with the application closed
         if: env.MODE == 'worker'
         run: tool/emulator.sh worker
+      - name: Verify the native microphone bridge without a provider
+        if: env.MODE == 'recorder'
+        run: tool/emulator.sh recorder
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: env.MODE != 'worker'
+        if: env.MODE == 'debug' || env.MODE == 'release'
         with:
           name: ${{ env.MODE == 'debug' && 'debug-arm64' || 'unsigned' }}
           path: build/app/outputs/flutter-apk/app-${{ env.MODE }}.apk
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always() && env.MODE == 'worker'
+        if: always() && (env.MODE == 'worker' || env.MODE == 'recorder')
         with:
-          name: device-result-worker
+          name: device-result-${{ env.MODE }}
           path: device-result/
           retention-days: 7
 
   device:
     if: >-
-      always() && !cancelled() && !inputs.worker_probe &&
+      always() && !cancelled() && !inputs.worker_probe && !inputs.recorder_probe &&
       (startsWith(github.ref, 'refs/tags/v') || inputs.device) &&
       (needs.verify.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.reuse))
     needs: verify
