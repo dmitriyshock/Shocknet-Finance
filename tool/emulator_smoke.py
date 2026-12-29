@@ -34,9 +34,13 @@ def offline():
     # The Nougat image exposes both a virtual modem and a Wi-Fi connection.
     # Its svc wifi command can terminate with a Binder error. Use the Android
     # settings screen on this fresh emulator and check real connectivity.
-    answer = adb("emu", "gsm", "data", "unregistered")
-    if "OK" not in answer:
-        raise RuntimeError("Emulator did not disconnect its mobile data")
+    shell("am", "start", "-W", "-a", "android.settings.AIRPLANE_MODE_SETTINGS")
+    entry = find("Airplane mode", exact=True)
+    if shell("settings", "get", "global", "airplane_mode_on") != "1":
+        touch(entry)
+    screen("00-airplane")
+    shell("input", "keyevent", "BACK")
+    # Android can remember that Wi-Fi was turned back on in airplane mode.
     shell("am", "start", "-W", "-a", "android.settings.WIFI_SETTINGS")
     for _ in range(10):
         wifi = next((node for node in tree().iter("node")
@@ -47,8 +51,7 @@ def offline():
                 touch(wifi)
             break
         time.sleep(1)
-    else:
-        raise RuntimeError("Android Wi-Fi settings switch is missing")
+    screen("00-wifi")
     shell("input", "keyevent", "BACK")
     state = ""
     for _ in range(20):
@@ -59,6 +62,11 @@ def offline():
             print("Offline emulator confirmed:", state, flush=True)
             return
         time.sleep(1)
+    print("Airplane mode:", shell("settings", "get", "global", "airplane_mode_on"))
+    print("Wi-Fi enabled:", shell("settings", "get", "global", "wifi_on"))
+    for line in status.splitlines():
+        if "NetworkAgentInfo [" in line:
+            print("Emulator transport:", line.strip().split("]")[0][:100])
     raise RuntimeError("Could not verify offline mode: " + state)
 
 
