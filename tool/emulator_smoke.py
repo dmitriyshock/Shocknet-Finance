@@ -92,21 +92,27 @@ def text(node):
     return (node.get("text", "") + " " + node.get("content-desc", "")).strip()
 
 
+def dismiss_launcher_dialog(nodes):
+    # A cold AOSP image can stall its launcher at boot. Only dismiss
+    # this exact launcher dialog. An application ANR must fail the run.
+    if any(text(n) == "Quickstep isn't responding" and
+           n.get("package") == "android" for n in nodes):
+        action = next((n for n in nodes if text(n) == "Close app" and
+                       n.get("resource-id") == "android:id/aerr_close"), None)
+        if action is not None:
+            print("Dismissing the emulator launcher dialog", flush=True)
+            touch(action)
+            return True
+    return False
+
+
 def find(label, wait=30, exact=False):
     end = time.monotonic() + wait
     while time.monotonic() < end:
         try:
             nodes = list(tree().iter("node"))
-            # A cold AOSP image can stall its launcher at boot. Only dismiss
-            # this exact launcher dialog. An application ANR must fail the run.
-            if any(text(n) == "Quickstep isn't responding" and
-                   n.get("package") == "android" for n in nodes):
-                action = next((n for n in nodes if text(n) == "Close app" and
-                               n.get("resource-id") == "android:id/aerr_close"), None)
-                if action is not None:
-                    print("Dismissing the emulator launcher dialog", flush=True)
-                    touch(action)
-                    continue
+            if dismiss_launcher_dialog(nodes):
+                continue
             for node in nodes:
                 value = text(node)
                 if value == label or (not exact and label in value):

@@ -83,13 +83,21 @@ def main():
     assert order[-1] == "Озон", "Later delivery displaced an earlier file"
     find("Общий баланс")
     fresh_start()
+    find("Общий баланс")
+    home = re.sub(r"\s+", "", " ".join(
+        text(n) for n in tree().iter("node") if n.get("package") == PACKAGE))
+    assert "428,39₽" in home, "Wrong posted total"
+    screen("05-total")
     tap("Операции")
     find("Лента")
     find("Озон")
     labels = [text(n) for n in tree().iter("node")]
     assert not any("Магнит" in label for label in labels), "Cancelled receipt persisted"
-    assert "428,39₽" in re.sub(r"\s+", "", " ".join(labels)), "Wrong posted total"
-    screen("05-accepted")
+    posted = [re.sub(r"\s+", "", label) for label in labels if "₽" in label]
+    assert len(posted) == 2, "Expected exactly two payments"
+    for store in ("Лента", "Озон"):
+        assert any(store in label and expected[store] + "₽" in label for label in posted)
+    screen("06-accepted")
     print("System multi-share and a later text request required separate reviews. Cancelled purchase absent.", flush=True)
 
 

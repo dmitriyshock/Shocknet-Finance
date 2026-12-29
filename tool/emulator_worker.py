@@ -4,7 +4,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-from emulator_smoke import screen, shell, tree, text
+from emulator_smoke import dismiss_launcher_dialog, screen, shell, tree, text
 
 PACKAGE = "com.shocknight.finance.debug"
 COMPONENT = PACKAGE + "/com.shocknight.finance.MainActivity"
@@ -15,7 +15,10 @@ def wait_for_marker(expected, seconds):
     previous = None
     while time.monotonic() < deadline:
         try:
-            markers = {text(n) for n in tree().iter("node")
+            nodes = list(tree().iter("node"))
+            if dismiss_launcher_dialog(nodes):
+                continue
+            markers = {text(n) for n in nodes
                        if n.get("package") == PACKAGE and text(n).startswith("PROBE_")}
         except (ET.ParseError, subprocess.SubprocessError):
             markers = set()
