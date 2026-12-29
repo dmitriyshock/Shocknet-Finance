@@ -6,6 +6,7 @@ import 'package:monekin/core/models/imports/draft.dart';
 import 'category_matcher.dart';
 import 'deduplication.dart';
 import 'queries.dart';
+import 'refund_links.dart';
 
 enum ImportAction { automatic, separate, link }
 
@@ -229,15 +230,20 @@ class LedgerService {
       if (d.kind != FlowKind.refund || d.payments.length > 1) {
         throw const FormatException('refund');
       }
+      final matchingCredit = action == ImportAction.link
+          ? linkTo
+          : check.type == MatchType.attach && action == ImportAction.automatic
+          ? check.tx
+          : null;
       final sale = await db.firstRow(
         '''
         SELECT t.valueMinor,t.categoryID,original.one_off,original.subscription,
-          (SELECT COALESCE(SUM(t2.valueMinor),0) FROM sf_ledger l JOIN transactions t2 ON t2.id=l.tx WHERE l.refund_of=t.id) AS returned
+          (SELECT COALESCE(SUM(t2.valueMinor),0) FROM sf_ledger l JOIN transactions t2 ON t2.id=l.tx WHERE l.refund_of=t.id AND l.tx IS NOT ?) AS returned
         FROM transactions t JOIN accounts a ON t.accountID=a.id
         LEFT JOIN sf_ledger original ON original.tx=t.id
         WHERE t.id=? AND t.type='E' AND t.valueMinor<0 AND t.valueScale=100 AND a.currencyId='RUB' AND (t.status IS NULL OR t.status NOT IN ('P','V'))
       ''',
-        [d.refundOf],
+        [matchingCredit, d.refundOf],
       );
       if (sale == null ||
           d.totalMinor + sale.read<int>('returned') >
@@ -278,6 +284,20 @@ class LedgerService {
         throw const FormatException('link');
       }
       await _enrich(target, d, batch, confirmed);
+      if (d.refundOf != null) {
+        // A bank credit may have been imported before the owner chose the
+        // original payment. Merge identities without posting a second return.
+        await db.writeSql(
+          db.sfLedger,
+          '''
+          INSERT INTO sf_ledger(tx,source,merchant,kind)
+          SELECT id,'manual',COALESCE(title,?),'refund' FROM transactions WHERE id=?
+          ON CONFLICT(tx) DO NOTHING
+          ''',
+          [d.merchant, target],
+        );
+        await RefundLinks(db).connectExisting(target, d.refundOf!);
+      }
       await _claim(d, account, target, batch);
       await _history(
         d,
@@ -450,7 +470,7 @@ class LedgerService {
     if (!d.hasReceipt) return false;
     final row = await db.firstRow(
       '''
-      SELECT l.receipt_id,r.total_minor,r.fn,r.fd,r.fp,COALESCE(r.inn,l.inn) AS inn,
+      SELECT l.receipt_id,l.refund_of,r.total_minor,r.fn,r.fd,r.fp,COALESCE(r.inn,l.inn) AS inn,
         EXISTS(SELECT 1 FROM sf_items i WHERE i.receipt_id=l.receipt_id) AS detailed
       FROM transactions t LEFT JOIN sf_ledger l ON l.tx=t.id
       LEFT JOIN sf_receipts r ON r.id=l.receipt_id WHERE t.id=?
@@ -462,7 +482,13 @@ class LedgerService {
     }
     final receiptId = row.readNullable<String>('receipt_id');
     if (receiptId == null) {
-      final fresh = await _addReceipt(d, batch, confirmed);
+      final fresh = await _addReceipt(
+        d.copyWith(
+          refundOf: d.refundOf ?? row.readNullable<String>('refund_of'),
+        ),
+        batch,
+        confirmed,
+      );
       await db.writeSql(
         db.sfLedger,
         '''
@@ -471,6 +497,16 @@ class LedgerService {
       ''',
         [tx, fresh, 'manual', d.merchant, d.inn, d.kind.name],
       );
+      if (d.kind == FlowKind.expense) {
+        await db.writeSql(
+          db.sfReceipts,
+          '''
+          UPDATE sf_receipts SET original_id=? WHERE refund=1 AND id IN (
+          SELECT receipt_id FROM sf_ledger WHERE refund_of=? AND receipt_id IS NOT NULL)
+        ''',
+          [fresh, tx],
+        );
+      }
       return true;
     }
     if (row.data['total_minor'] != d.totalMinor ||
@@ -689,6 +725,7 @@ class LedgerService {
     final entries = await db.rows(
       '''
       SELECT l.tx,i.payload,
+        l.refund_of IS NOT NULL OR
         EXISTS(SELECT 1 FROM sf_ledger x WHERE x.refund_of=l.tx) OR
         EXISTS(SELECT 1 FROM transactionTags x WHERE x.transactionID=l.tx) OR
         EXISTS(SELECT 1 FROM sf_claims x WHERE x.tx=l.tx AND x.batch_id!=?) AS changed

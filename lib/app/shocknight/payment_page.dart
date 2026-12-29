@@ -2,11 +2,13 @@ import 'package:monekin/app/transactions/details/transaction_details.page.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_links.dart';
 import 'package:monekin/core/database/services/shocknight/ledger_service.dart';
 import 'package:monekin/core/database/services/shocknight/payment_allocations.dart';
+import 'package:monekin/core/database/services/shocknight/refund_links.dart';
 import 'package:monekin/core/database/services/transaction/transaction_service.dart';
 import 'package:monekin/core/database/services/user-setting/private_mode_service.dart';
 
 import 'components.dart';
 import 'entry_editor.dart';
+import 'refund_link_page.dart';
 
 Future<void> showPayment(AppDB db, String tx) async {
   if (!await LedgerLinks(db).hasLink(tx)) {
@@ -26,7 +28,8 @@ Future<void> showPayment(AppDB db, String tx) async {
 }
 
 class PaymentPage extends StatefulWidget {
-  const PaymentPage(this.db, this.tx, {super.key});
+  const PaymentPage(this.db, this.tx, {super.key, this.from});
+  final String? from;
   final AppDB db;
   final String tx;
   @override
@@ -39,10 +42,13 @@ typedef _ReceiptView = ({
   Map<String, String> accounts,
   List<SfItem> items,
   String? receiptId,
+  RefundPosting? refund,
+  List<RefundPosting> linked,
 });
 
 class _PaymentPageState extends State<PaymentPage> {
   late final ledger = LedgerService(widget.db);
+  late final links = RefundLinks(widget.db);
   late Future<_ReceiptView> details = _load();
   Future<_ReceiptView> _load() async {
     final db = widget.db;
@@ -70,6 +76,12 @@ class _PaymentPageState extends State<PaymentPage> {
       accounts: names,
       items: items,
       receiptId: receiptId,
+      refund: draft.kind == FlowKind.refund && draft.payments.length < 2
+          ? await links.credit(widget.tx)
+          : null,
+      linked: draft.kind == FlowKind.expense
+          ? await links.forPurchase(widget.tx)
+          : const <RefundPosting>[],
     );
   }
 
@@ -79,6 +91,45 @@ class _PaymentPageState extends State<PaymentPage> {
         details = _load();
       });
     }
+  }
+
+  Future<void> _related(String id) async {
+    if (id == widget.from) {
+      Navigator.pop(context);
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PaymentPage(widget.db, id, from: widget.tx),
+      ),
+    );
+    refresh();
+  }
+
+  Future<void> _connect(RefundPosting posting) async {
+    final success = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RefundLinkPage(widget.db, posting)),
+    );
+    if (!mounted) return;
+    if (success == true) inform(context, t.sf.refund_linked);
+    refresh();
+  }
+
+  Future<void> _disconnect(RefundPosting posting) async {
+    final ok = await confirmAction(
+      context,
+      t.sf.unlink_refund,
+      t.sf.unlink_prompt,
+      action: t.sf.unlink_refund,
+    );
+    if (!mounted || !ok) return;
+    try {
+      await links.disconnect(posting);
+      if (mounted) inform(context, t.sf.refund_unlinked);
+    } catch (error) {
+      if (mounted) inform(context, reasonFor(error));
+    }
+    refresh();
   }
 
   Future<void> _delete(_ReceiptView data) async {
@@ -333,6 +384,62 @@ class _PaymentPageState extends State<PaymentPage> {
                             style: ctx.subhead.copyWith(fontSize: 14),
                           ),
                         ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (v.refund case final posting?) ...[
+              const SizedBox(height: 18),
+              if (posting.original == null)
+                OutlinedButton.icon(
+                  onPressed: () => _connect(posting),
+                  icon: const Icon(Icons.link_rounded),
+                  label: Text(t.sf.link_refund, textAlign: TextAlign.center),
+                )
+              else ...[
+                OutlinedButton.icon(
+                  onPressed: () => _related(posting.original!),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(t.sf.pick_purchase, textAlign: TextAlign.center),
+                ),
+                TextButton(
+                  onPressed: () => _disconnect(posting),
+                  child: Text(t.sf.unlink_refund),
+                ),
+              ],
+            ],
+            if (v.linked.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              SectionTitle(t.sf.refund_links),
+              const SizedBox(height: 10),
+              Panel(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  children: [
+                    for (final row in v.linked)
+                      ListTile(
+                        title: Text(
+                          row.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${dateLabel(row.date)} · ${row.account}',
+                              style: context.caption,
+                            ),
+                            Amount(
+                              row.signedMinor,
+                              prefix: '+',
+                              style: context.subhead,
+                            ),
+                          ],
+                        ),
+                        onTap: () => _related(row.id),
+                        trailing: const Icon(Icons.chevron_right_rounded),
                       ),
                   ],
                 ),

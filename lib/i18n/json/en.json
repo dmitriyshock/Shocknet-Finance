@@ -2456,6 +2456,19 @@
     "device_unavailable": "On-device dictation is unavailable. Try again or type your text.",
     "device_long": "The text already has 12,000 characters or the new phrase will not fit. Review the current entries first.",
     "groq_record_hint": "Groq Whisper · Up to three minutes. Audio is sent only after confirmation.",
-    "has_refunds": "This purchase has linked refunds. Delete those refunds first, or select both the purchase and all of its refunds."
+    "has_refunds": "This purchase has linked refunds. Delete those refunds first, or select both the purchase and all of its refunds.",
+    "link_refund": "Link to purchase",
+    "pick_purchase": "Original purchase",
+    "link_refund_hint": "Search by shop, account, product or amount. For a split receipt, choose the correct account.",
+    "refund_link_confirm": "The refund will reduce the cost of this purchase in reports. When a refund has no item list, the amount is allocated across the remaining items. The account balances will stay the same.",
+    "refund_no_sales": "No purchases with enough left to refund on or before that date.",
+    "refund_search": "Find a purchase",
+    "refund_more": "Show earlier purchases",
+    "refund_links": "Linked refunds",
+    "unlink_refund": "Unlink refund",
+    "unlink_prompt": "The refund will remain as a separate payment. The purchase and account balances will not change.",
+    "refund_linked": "Linked to the purchase",
+    "refund_unlinked": "Link removed",
+    "different_seller": "Tax identifiers differ. Check the original seller before confirming."
   }
 }

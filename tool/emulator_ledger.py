@@ -67,6 +67,47 @@ def check_balance(balance, expenses):
         assert value + "₽" in labels, "Missing total " + value
 
 
+def confirm(label):
+    # The modal heading repeats the action label. Only press the button.
+    choices = lambda nodes: next((node for node in nodes
+        if node.get("package") == PACKAGE and node.get("clickable") == "true"
+        and node.get("enabled") == "true" and text(node) == label), None)
+    touch(wait_for(choices, label))
+
+
+def link_existing_credit():
+    touch(find("120,13"))
+    find("Детали операции")
+    tap_scrolled("Отвязать возврат")
+    find("Возврат останется отдельной операцией")
+    confirm("Отвязать возврат")
+    find("Связать с покупкой")
+    fresh_start()
+    check_balance("47644,86", "355,14")
+    tap("Операции")
+    touch(find("120,13"))
+    tap_scrolled("Связать с покупкой")
+    find("Исходная покупка")
+    touch(find("475,27"))
+    find("В отчётах возврат уменьшит расходы")
+    tap("Отмена")
+    # Cancelling must not consume the credit or dismiss the selection.
+    find("Исходная покупка")
+    touch(find("475,27"))
+    find("В отчётах возврат уменьшит расходы")
+    confirm("Связать с покупкой")
+    find("Отвязать возврат")
+    tap_scrolled("Исходная покупка")
+    find("Связанные возвраты")
+    screen("05-relinked")
+    fresh_start()
+    check_balance("47644,86", "355,14")
+    tap("Операции")
+    touch(find("120,13"))
+    find("Отвязать возврат")
+    print("Unlink, cancel, relink and restart preserved the original two amounts and balance", flush=True)
+
+
 def main():
     offline()
     start()
@@ -103,6 +144,11 @@ def main():
         assert amount in amounts, "An original posting is missing"
     screen("04-postings")
     print("The partial refund reduced expenses and preserved both postings after restart", flush=True)
+    package = shell("dumpsys", "package", PACKAGE)
+    code = re.search(r"versionCode=(\d+)", package)
+    assert code, "Installed version code missing"
+    if int(code.group(1)) >= 4:
+        link_existing_credit()
 
 
 if __name__ == "__main__":

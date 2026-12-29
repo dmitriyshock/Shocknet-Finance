@@ -542,14 +542,18 @@ class AnalyticsService {
     final raw = await db.rows(
       '''
       SELECT t.id,t.date,t.accountID,t.receivingAccountID,a.name AS account,t.title,t.notes,
-        t.type,t.categoryID,${RubColumn.posted.kopecks} AS valueMinor,l.source,l.merchant,
+        t.type,COALESCE(sale.categoryID,t.categoryID) AS categoryID,
+        ${RubColumn.posted.kopecks} AS valueMinor,l.source,l.merchant,
         COALESCE(ol.one_off,l.one_off) AS one_off,COALESCE(ol.subscription,l.subscription) AS subscription,
         l.kind,l.receipt_id,
-        l.refund_of,r.merchant AS shop,ol.receipt_id AS original_receipt
+        l.refund_of,r.merchant AS shop,ol.receipt_id AS original_receipt,
+        COALESCE(sr.merchant,sale.title,ol.merchant) AS original_merchant
       FROM transactions t JOIN accounts a ON t.accountID=a.id
       LEFT JOIN sf_ledger l ON l.tx=t.id
       LEFT JOIN sf_receipts r ON r.id=l.receipt_id
       LEFT JOIN sf_ledger ol ON ol.tx=l.refund_of
+      LEFT JOIN transactions sale ON sale.id=l.refund_of
+      LEFT JOIN sf_receipts sr ON sr.id=ol.receipt_id
       WHERE t.date>=? AND t.date<? AND a.currencyId='RUB' AND t.type IN ('E','I','T')
         AND t.isHidden=0 AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('P','V'))
       ORDER BY t.date DESC,t.rowid DESC
@@ -594,7 +598,8 @@ class AnalyticsService {
         continue;
       }
       final title =
-          (r.data['shop'] ??
+          (r.data['original_merchant'] ??
+                  r.data['shop'] ??
                   r.data['title'] ??
                   r.data['merchant'] ??
                   categories[cat]?.name ??
@@ -604,7 +609,8 @@ class AnalyticsService {
       var parts = projected[id] ?? <ProjectedItem>[];
       if (search.isNotEmpty &&
           !normalizeName(
-            '$title ${notes ?? ''} ${categories[cat]?.name ?? ''} ${r.data['account']}',
+            '$title ${notes ?? ''} ${categories[cat]?.name ?? ''} ${r.data['account']}'
+            " ${r.data['title'] ?? ''} ${r.data['shop'] ?? ''}",
           ).contains(search) &&
           !parts.any(
             (p) =>
