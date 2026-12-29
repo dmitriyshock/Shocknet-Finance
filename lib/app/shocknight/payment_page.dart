@@ -169,6 +169,7 @@ class _PaymentPageState extends State<PaymentPage> {
               ? items.single.categoryId
               : d.categoryId,
           oneOff: d.oneOff,
+          subscription: d.subscription,
           items: items,
           receipt: items.isNotEmpty,
         ),

@@ -542,8 +542,10 @@ class AnalyticsService {
     final raw = await db.rows(
       '''
       SELECT t.id,t.date,t.accountID,t.receivingAccountID,a.name AS account,t.title,t.notes,
-        t.type,t.categoryID,${RubColumn.posted.kopecks} AS valueMinor,l.source,l.merchant,l.one_off,l.subscription,l.kind,l.receipt_id,
-        l.refund_of,r.merchant AS shop,ol.receipt_id AS original_receipt,ol.one_off AS original_unusual
+        t.type,t.categoryID,${RubColumn.posted.kopecks} AS valueMinor,l.source,l.merchant,
+        COALESCE(ol.one_off,l.one_off) AS one_off,COALESCE(ol.subscription,l.subscription) AS subscription,
+        l.kind,l.receipt_id,
+        l.refund_of,r.merchant AS shop,ol.receipt_id AS original_receipt
       FROM transactions t JOIN accounts a ON t.accountID=a.id
       LEFT JOIN sf_ledger l ON l.tx=t.id
       LEFT JOIN sf_receipts r ON r.id=l.receipt_id
@@ -579,7 +581,9 @@ class AnalyticsService {
         'T' => FlowKind.transfer,
         _ => actual > 0 ? FlowKind.refund : FlowKind.expense,
       };
-      final oneOff = r.data['one_off'] == 1 || r.data['original_unusual'] == 1;
+      // Linked credits follow the current classification of the sale,
+      // including when it took place before the requested period.
+      final oneOff = r.data['one_off'] == 1;
       final subscription = r.data['subscription'] == 1;
       if ((filter.skipOneOff && oneOff) ||
           (filter.subscriptionsOnly && !subscription) ||

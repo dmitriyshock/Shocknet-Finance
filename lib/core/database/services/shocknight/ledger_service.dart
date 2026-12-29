@@ -231,9 +231,10 @@ class LedgerService {
       }
       final sale = await db.firstRow(
         '''
-        SELECT t.valueMinor,t.categoryID,
+        SELECT t.valueMinor,t.categoryID,original.one_off,original.subscription,
           (SELECT COALESCE(SUM(t2.valueMinor),0) FROM sf_ledger l JOIN transactions t2 ON t2.id=l.tx WHERE l.refund_of=t.id) AS returned
         FROM transactions t JOIN accounts a ON t.accountID=a.id
+        LEFT JOIN sf_ledger original ON original.tx=t.id
         WHERE t.id=? AND t.type='E' AND t.valueMinor<0 AND t.valueScale=100 AND a.currencyId='RUB' AND (t.status IS NULL OR t.status NOT IN ('P','V'))
       ''',
         [d.refundOf],
@@ -243,9 +244,13 @@ class LedgerService {
               -sale.read<int>('valueMinor')) {
         throw const FormatException('refund_excess');
       }
-      if (d.items.isEmpty) {
-        d = d.copyWith(categoryId: sale.readNullable<String>('categoryID'));
-      }
+      d = d.copyWith(
+        categoryId: d.items.isEmpty
+            ? sale.readNullable<String>('categoryID')
+            : d.categoryId,
+        oneOff: sale.data['one_off'] == 1,
+        subscription: sale.data['subscription'] == 1,
+      );
     }
 
     if (action == ImportAction.automatic && check.type == MatchType.possible) {
@@ -722,6 +727,12 @@ class LedgerService {
   });
 
   Future<void> removePayment(String tx) => db.transaction(() async {
+    if (await db.firstRow('SELECT 1 FROM sf_ledger WHERE refund_of=? LIMIT 1', [
+          tx,
+        ]) !=
+        null) {
+      throw const FormatException('has_refunds');
+    }
     final link = await db.firstRow(
       'SELECT receipt_id FROM sf_ledger WHERE tx=?',
       [tx],
@@ -753,8 +764,11 @@ class LedgerService {
   Future<FinanceDraft> draftFor(String tx) async {
     final r = await db.firstRow(
       '''
-      SELECT t.*,l.receipt_id,l.source AS channel,l.merchant,l.inn,l.one_off,l.subscription,l.refund_of
+      SELECT t.*,l.receipt_id,l.source AS channel,l.merchant,l.inn,
+        COALESCE(original.one_off,l.one_off) AS one_off,
+        COALESCE(original.subscription,l.subscription) AS subscription,l.refund_of
       FROM transactions t LEFT JOIN sf_ledger l ON l.tx=t.id
+      LEFT JOIN sf_ledger original ON original.tx=l.refund_of
       WHERE t.id=? AND t.type IN ('E','I','T') AND t.valueScale=100 AND t.intervalPeriod IS NULL
     ''',
       [tx],
@@ -973,6 +987,13 @@ class LedgerService {
   });
 
   Future<void> removeReceipt(String id) => db.transaction(() async {
+    if (await db.firstRow(
+          'SELECT 1 FROM sf_ledger sale JOIN sf_ledger credit ON credit.refund_of=sale.tx WHERE sale.receipt_id=? LIMIT 1',
+          [id],
+        ) !=
+        null) {
+      throw const FormatException('has_refunds');
+    }
     await db.writeSql(
       db.transactions,
       'DELETE FROM transactions WHERE id IN (SELECT tx FROM sf_ledger WHERE receipt_id=?)',

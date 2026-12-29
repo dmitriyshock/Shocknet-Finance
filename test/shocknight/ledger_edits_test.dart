@@ -49,6 +49,54 @@ void main() {
     await HistoryService(db).check();
     await db.close();
   });
+  test(
+    'deleting a parent cannot silently orphan a refund, even across accounts',
+    () async {
+      final payment = (await ledger.save(purchase)).tx!;
+      final refund = (await ledger.save(
+        purchase.copyWith(
+          kind: FlowKind.refund,
+          refundOf: payment,
+          accountId: 'sf-cash',
+          totalMinor: 3800,
+          date: date.add(const Duration(days: 1)),
+        ),
+      )).tx!;
+      await expectLater(ledger.removePayment(payment), throwsFormatException);
+      await expectLater(
+        legacy.deleteSelection([payment]),
+        throwsFormatException,
+      );
+      await expectLater(links.removeAccount('sf-card'), throwsFormatException);
+      expect((await ledger.draftFor(refund)).refundOf, payment);
+      await legacy.deleteSelection([payment, refund]);
+      expect(await db.select(db.transactions).get(), isEmpty);
+    },
+  );
+
+  test(
+    'deleting a split basket requires handling the partial refund first',
+    () async {
+      final payment = (await ledger.save(split)).tx!;
+      final receiptId = (await db.select(db.sfReceipts).getSingle()).id;
+      final refund = (await ledger.save(
+        purchase.copyWith(
+          kind: FlowKind.refund,
+          refundOf: payment,
+          totalMinor: 900,
+          date: date.add(const Duration(days: 1)),
+        ),
+      )).tx!;
+      await expectLater(ledger.removeReceipt(receiptId), throwsFormatException);
+      expect(await db.select(db.transactions).get(), hasLength(3));
+      expect((await ledger.draftFor(refund)).refundOf, payment);
+      await ledger.removePayment(refund);
+      await ledger.removeReceipt(receiptId);
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await db.select(db.sfItems).get(), isEmpty);
+    },
+  );
+
   test('in-place receipt edit conserves item allocations and rejects a stale editor', () async {
     final id = (await ledger.save(receipt)).tx!;
     final old = await ledger.draftFor(id);

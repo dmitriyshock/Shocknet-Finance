@@ -131,6 +131,7 @@ String reasonFor(Object error) {
   return switch (code) {
     'account' || 'account_date' => t.sf.select_account,
     'refund_excess' => t.sf.refund_max,
+    'has_refunds' => t.sf.has_refunds,
     'transfer' => t.sf.different_accounts,
     'payments' => t.sf.split_error,
     'split' => t.sf.split_locked,

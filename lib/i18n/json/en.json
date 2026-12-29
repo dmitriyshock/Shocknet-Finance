@@ -2455,6 +2455,7 @@
     "device_missing": "Android did not confirm an installed Russian speech model. Check offline speech settings or type your text.",
     "device_unavailable": "On-device dictation is unavailable. Try again or type your text.",
     "device_long": "The text already has 12,000 characters or the new phrase will not fit. Review the current entries first.",
-    "groq_record_hint": "Groq Whisper · Up to three minutes. Audio is sent only after confirmation."
+    "groq_record_hint": "Groq Whisper · Up to three minutes. Audio is sent only after confirmation.",
+    "has_refunds": "This purchase has linked refunds. Delete those refunds first, or select both the purchase and all of its refunds."
   }
 }

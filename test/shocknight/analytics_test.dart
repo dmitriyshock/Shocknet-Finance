@@ -362,6 +362,108 @@ void main() {
     expect(report.categoryTotals.map((c) => c.minor), [0, 0]);
     expect(await PaymentAllocations.refundable(db, sale.tx!), isEmpty);
   });
+  test('a refund in a different month follows the original subscription even in older histories', () async {
+    final original = income.copyWith(
+      kind: FlowKind.expense,
+      merchant: 'Подписка на музыку',
+      totalMinor: 59990,
+      subscription: true,
+    );
+    final payment = (await ledger.save(original)).tx!;
+    final refund = (await ledger.save(
+      original.copyWith(
+        kind: FlowKind.refund,
+        refundOf: payment,
+        date: DateTime(2026, 2, 1),
+        totalMinor: 12505,
+        subscription: false,
+      ),
+    )).tx!;
+    expect((await ledger.draftFor(refund)).subscription, isTrue);
+    // 1.0.2 did not copy the subscription flag to a partial refund.
+    await db.customStatement('UPDATE sf_ledger SET subscription=0 WHERE tx=?', [
+      refund,
+    ]);
+    const filter = ReportFilter(subscriptionsOnly: true);
+    final jan = await stats.report(period, filter: filter);
+    final feb = await stats.report(period.shift(1), filter: filter);
+    expect(jan.subscriptions, 59990);
+    expect(feb.expense, -12505);
+    expect(feb.subscriptions, -12505);
+    expect(feb.income, 0);
+    expect(feb.purchases, 0);
+    expect((await ledger.draftFor(refund)).subscription, isTrue);
+    expect(jan.expense + feb.expense, 47485);
+
+    // Reclassifying the original must also reclassify the refund.
+    final before = await ledger.draftFor(payment);
+    await ledger.updatePayment(
+      payment,
+      before.copyWith(oneOff: true, subscription: false),
+      expected: before,
+    );
+    final updated = await ledger.draftFor(refund);
+    expect(updated.oneOff, isTrue);
+    expect(updated.subscription, isFalse);
+    expect(
+      (await stats.report(period.shift(1), filter: filter)).entries,
+      isEmpty,
+    );
+    expect(
+      (await stats.report(
+        period.shift(1),
+        filter: const ReportFilter(skipOneOff: true),
+      )).entries,
+      isEmpty,
+    );
+    final changed = await ledger.draftFor(payment);
+    await db.customStatement('UPDATE sf_ledger SET one_off=1 WHERE tx=?', [
+      refund,
+    ]);
+    await ledger.updatePayment(
+      payment,
+      changed.copyWith(oneOff: false),
+      expected: changed,
+    );
+    expect(
+      (await stats.report(
+        period.shift(1),
+        filter: const ReportFilter(skipOneOff: true),
+      )).expense,
+      -12505,
+    );
+  });
+
+  test(
+    'a refunded split subscription reports the net cost on both accounts',
+    () async {
+      final sale = await ledger.save(purchase.copyWith(subscription: true));
+      final options = await PaymentAllocations.refundable(db, sale.tx!);
+      for (final option in options) {
+        await ledger.save(
+          income.copyWith(
+            merchant: 'Лента',
+            kind: FlowKind.refund,
+            totalMinor: option.available,
+            accountId: option.accountId,
+            refundOf: option.tx,
+            date: date.add(const Duration(days: 3)),
+          ),
+          confirmed: true,
+          action: ImportAction.separate,
+        );
+      }
+      const filter = ReportFilter(subscriptionsOnly: true);
+      final report = await stats.report(period, filter: filter, now: asOf);
+      expect(report.entries, hasLength(4));
+      expect(report.purchases, 1);
+      expect(report.expense, 0);
+      expect(report.subscriptions, 0);
+      expect(report.categoryTotals.every((e) => e.minor == 0), isTrue);
+      expect(report.balance, 0);
+    },
+  );
+
   test(
     'one-off purchases and subscriptions are independently filtered',
     () async {

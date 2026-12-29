@@ -12,7 +12,11 @@ class LedgerLinks {
   final AppDB db;
 
   Future<bool> hasLink(String tx) async =>
-      await db.firstRow('SELECT 1 FROM sf_ledger WHERE tx=?', [tx]) != null;
+      await db.firstRow(
+        'SELECT 1 FROM sf_ledger WHERE tx=? OR refund_of=? LIMIT 1',
+        [tx, tx],
+      ) !=
+      null;
 
   Future<int> replace(TransactionInDB next) => db.transaction(() async {
     final link = await db.firstRow(
@@ -98,6 +102,19 @@ class LedgerLinks {
   /// Account removal is user-confirmed by the account screen. Never cascade
   /// from it into another account's portion of a split receipt.
   Future<int> removeAccount(String account) => db.transaction(() async {
+    // A credit may arrive on a different account. Deleting its source
+    // must not orphan it or remove a posting from the other account.
+    if (await db.firstRow(
+          '''
+      SELECT 1 FROM sf_ledger l JOIN transactions sale ON sale.id=l.refund_of
+        JOIN transactions credit ON credit.id=l.tx
+      WHERE sale.accountID=? AND credit.accountID!=? LIMIT 1
+      ''',
+          [account, account],
+        ) !=
+        null) {
+      throw const FormatException('has_refunds');
+    }
     final receipts = await db.rows(
       '''
       SELECT DISTINCT l.receipt_id,
@@ -138,7 +155,22 @@ class LedgerLinks {
     Iterable<String> keys,
     Future<int> Function(String) fallback,
   ) => db.transaction(() async {
-    final remaining = keys.toSet();
+    final selected = keys.toSet();
+    if (selected.isEmpty) return;
+    // Delete selected refunds first. The checks in removePayment and
+    // removeReceipt still forbid partial selections and roll the group back.
+    final remaining = <String>{};
+    final ids = selected.toList();
+    for (var i = 0; i < ids.length; i += 400) {
+      final part = ids.skip(i).take(400).toList();
+      final placeholders = List.filled(part.length, '?').join(',');
+      final refunds = await db.rows(
+        'SELECT tx FROM sf_ledger WHERE refund_of IS NOT NULL AND tx IN ($placeholders)',
+        part,
+      );
+      remaining.addAll(refunds.map((e) => e.read<String>('tx')));
+    }
+    remaining.addAll(selected);
     final ledger = LedgerService(db);
     while (remaining.isNotEmpty) {
       final id = remaining.first;
