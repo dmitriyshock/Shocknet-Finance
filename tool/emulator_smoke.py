@@ -31,12 +31,25 @@ def offline():
         shell("svc", "wifi", "disable")
         shell("svc", "data", "disable")
         return
-    # Nougat's AOSP emulator uses the virtual modem and has no Wi-Fi radio.
-    # svc wifi can crash before returning an answer on that image. Disconnect
-    # from the host console and verify the absence of the default network.
+    # The Nougat image exposes both a virtual modem and a Wi-Fi connection.
+    # Its svc wifi command can terminate with a Binder error. Use the Android
+    # settings screen on this fresh emulator and check real connectivity.
     answer = adb("emu", "gsm", "data", "unregistered")
     if "OK" not in answer:
         raise RuntimeError("Emulator did not disconnect its mobile data")
+    shell("am", "start", "-W", "-a", "android.settings.WIFI_SETTINGS")
+    for _ in range(10):
+        wifi = next((node for node in tree().iter("node")
+                     if node.get("package") == "com.android.settings"
+                     and node.get("class") == "android.widget.Switch"), None)
+        if wifi is not None:
+            if wifi.get("checked") == "true":
+                touch(wifi)
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError("Android Wi-Fi settings switch is missing")
+    shell("input", "keyevent", "BACK")
     state = ""
     for _ in range(20):
         status = shell("dumpsys", "connectivity")
