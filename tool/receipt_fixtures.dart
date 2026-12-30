@@ -56,16 +56,18 @@ Future<void> main(List<String> args) async {
       'Итого 348,10',
     ]),
   );
+  pw.Widget qr(double size) => pw.BarcodeWidget(
+    data: 't=20251221T0914&s=705.30&fn=0000000000000001&i=12&fp=0001&n=1',
+    barcode: pw.Barcode.qrCode(),
+    width: size,
+    height: size,
+    drawText: false,
+  );
+  await save('matrix', pw.Center(child: qr(290)));
+  // AVD imagefile maps the square fixture to a cropped portrait sensor.
+  // Leave enough margin for all three finder patterns and a quiet zone.
   await save(
-    'matrix',
-    pw.Center(
-      child: pw.BarcodeWidget(
-        data: 't=20251221T0914&s=705.30&fn=0000000000000001&i=12&fp=0001&n=1',
-        barcode: pw.Barcode.qrCode(),
-        width: 290,
-        height: 290,
-        drawText: false,
-      ),
-    ),
+    'camera-qr',
+    pw.Align(alignment: pw.Alignment.centerLeft, child: qr(142)),
   );
 }

@@ -69,11 +69,11 @@ def prepare(camera):
 def check(suite):
     if (os.getenv("GITHUB_ACTIONS") != "true" or
             os.getenv("RUNNER_ENVIRONMENT") != "github-hosted" or
-            shell("getprop", "ro.kernel.qemu") != "1" or suite not in {"camera", "camera-qr"}):
+            shell("getprop", "ro.kernel.qemu") != "1" or suite not in {"camera", "camera-qr", "camera-crop"}):
         raise RuntimeError("Only a new GitHub-hosted AOSP emulator with synthetic input is supported")
     offline()
     camera = system_camera()
-    qr = suite == "camera-qr"
+    qr = suite != "camera"
     label = "Сканировать QR чека" if qr else "Сфотографировать чек"
     start()
     find("Задайте начальный баланс")
@@ -96,6 +96,15 @@ def check(suite):
     state = wait_for(lambda nodes: next((n for n in nodes if n.get("package") == PACKAGE
                      and text(n) in ("Детали чека", "Не удалось уверенно распознать чек")),
                     None), "camera receipt preview", 90)
+    if suite == "camera-crop":
+        assert text(state) == "Не удалось уверенно распознать чек", "Cropped code was accepted"
+        screen("03-needs-review")
+        tap("Отмена")
+        find("Задайте начальный баланс")
+        fresh_start()
+        find("Задайте начальный баланс")
+        print("Incomplete QR prompted review and posted nothing", flush=True)
+        return
     assert text(state) == "Детали чека", "Offline camera recognition failed"
     labels = " ".join(text(node) for node in tree().iter("node"))
     assert ("705,30" if qr else "348,10") in labels, "The camera amount differs from the fixture"

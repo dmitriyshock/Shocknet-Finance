@@ -61,7 +61,8 @@ if (( api < 30 )); then options+=(-partition-size 4096); fi
 back=none
 case "${TEST_SUITE:-}" in
   camera) back="imagefile:$PWD/test/fixtures/android/paper.png" ;;
-  camera-qr) back="imagefile:$PWD/test/fixtures/android/matrix.png" ;;
+  camera-qr) back="imagefile:$PWD/test/fixtures/android/camera-qr.png" ;;
+  camera-crop) back="imagefile:$PWD/test/fixtures/android/matrix.png" ;;
 esac
 emulator -avd phone "${options[@]}" -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader \
   -no-metrics -memory 3072 -cores 2 -camera-back "$back" -camera-front none > "$work/emulator.log" 2>&1 &
@@ -108,7 +109,7 @@ elif [[ "${1:-}" = recorder ]]; then
   exit 0
 fi
 case "${TEST_SUITE:-smoke}" in
-  camera|camera-qr) suite=(tool/emulator_camera.py "$TEST_SUITE") ;;
+  camera|camera-qr|camera-crop) suite=(tool/emulator_camera.py "$TEST_SUITE") ;;
   auth) suite=(tool/emulator_auth.py) ;;
   ledger) suite=(tool/emulator_ledger.py) ;;
   shares) suite=(tool/emulator_shares.py) ;;
