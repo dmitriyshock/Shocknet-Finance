@@ -56,8 +56,15 @@ fi
 adb start-server
 options=()
 if (( api < 30 )); then options+=(-partition-size 4096); fi
+# These two suites only ever use a checked-in, synthetic image. The
+# default AVD has no camera. No webcam, live feed or external files.
+back=none
+case "${TEST_SUITE:-}" in
+  camera) back="imagefile:$PWD/test/fixtures/android/paper.png" ;;
+  camera-qr) back="imagefile:$PWD/test/fixtures/android/matrix.png" ;;
+esac
 emulator -avd phone "${options[@]}" -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader \
-  -no-metrics -memory 3072 -cores 2 -camera-back none -camera-front none > "$work/emulator.log" 2>&1 &
+  -no-metrics -memory 3072 -cores 2 -camera-back "$back" -camera-front none > "$work/emulator.log" 2>&1 &
 emu=$!
 for attempt in {1..100}; do
   if ! kill -0 "$emu"; then tail -30 "$work/emulator.log"; exit 1; fi
@@ -101,6 +108,7 @@ elif [[ "${1:-}" = recorder ]]; then
   exit 0
 fi
 case "${TEST_SUITE:-smoke}" in
+  camera|camera-qr) suite=(tool/emulator_camera.py "$TEST_SUITE") ;;
   auth) suite=(tool/emulator_auth.py) ;;
   ledger) suite=(tool/emulator_ledger.py) ;;
   shares) suite=(tool/emulator_shares.py) ;;
