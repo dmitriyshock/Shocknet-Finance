@@ -155,6 +155,17 @@ def check_bank_pdf():
         tap("Выбрать все")
         find("Выбрано 2")
         tap("Добавить выбранные")
+        find("Проверка операций")
+        confirmation = re.sub(r"\s+", "", text(find("С предупреждениями 2")))
+        for amount in ("Расход·1234,56₽", "Возврат·1200,01₽"):
+            assert amount in confirmation, "Incorrect amount on the confirmation dialog"
+        screen("pdf-confirm-" + str(attempt))
+        if attempt == 1:
+            tap("Отмена")
+            find("Выбрано 2")
+            tap("Добавить выбранные")
+            find("Проверка операций")
+        tap("Продолжить")
         find("Счета")
         fresh_start()
         tap("Операции")
