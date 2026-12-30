@@ -9,40 +9,44 @@ class _ReceiptColumns {
   static List<String> split(String line) =>
       line.split(RegExp(r'[\t|]')).map((e) => e.trim()).toList();
 
+  static String? labelOf(String label) {
+    final key = normalizeName(label)
+        .replaceFirst(RegExp(r' (?:руб|рублей|р|rub)$'), '');
+    return switch (key) {
+      'название' ||
+      'товар' ||
+      'наименование' ||
+      'наименование товара' ||
+      'наименование позиции' ||
+      'название товара' ||
+      'товар услуга' ||
+      'предмет расчета' ||
+      'наименование предмета расчета' => 'name',
+      'количество' || 'кол во' || 'кол' || 'колво' || 'к во' => 'quantity',
+      'ед' || 'ед изм' || 'единица измерения' || 'единица' => 'unit',
+      'цена' ||
+      'цена за единицу' ||
+      'цена за ед' ||
+      'цена ед' ||
+      'цена за шт' => 'price',
+      'стоимость' ||
+      'сумма' ||
+      'итого' ||
+      'всего' ||
+      'сумма со скидкой' ||
+      'сумма с ндс' ||
+      'итоговая стоимость' ||
+      'сумма позиции' => 'total',
+      'скидка' || 'сумма скидки' => 'discount',
+      _ => null,
+    };
+  }
+
   static _ReceiptColumns? header(List<String> cells) {
     if (cells.length < 2 || cells.length > 16) return null;
     final indexes = <String, int>{};
     for (final (i, label) in cells.indexed) {
-      final key = normalizeName(label)
-          .replaceFirst(RegExp(r' (?:руб|рублей|р|rub)$'), '');
-      final field = switch (key) {
-        'название' ||
-        'товар' ||
-        'наименование' ||
-        'наименование товара' ||
-        'наименование позиции' ||
-        'название товара' ||
-        'товар услуга' ||
-        'предмет расчета' ||
-        'наименование предмета расчета' => 'name',
-        'количество' || 'кол во' || 'кол' || 'колво' || 'к во' => 'quantity',
-        'ед' || 'ед изм' || 'единица измерения' || 'единица' => 'unit',
-        'цена' ||
-        'цена за единицу' ||
-        'цена за ед' ||
-        'цена ед' ||
-        'цена за шт' => 'price',
-        'стоимость' ||
-        'сумма' ||
-        'итого' ||
-        'всего' ||
-        'сумма со скидкой' ||
-        'сумма с ндс' ||
-        'итоговая стоимость' ||
-        'сумма позиции' => 'total',
-        'скидка' || 'сумма скидки' => 'discount',
-        _ => null,
-      };
+      final field = labelOf(label);
       if (field == null) continue;
       if (indexes.containsKey(field)) return null;
       indexes[field] = i;
@@ -87,7 +91,10 @@ class _ReceiptColumns {
     if ((number.isNotEmpty && qty == null) ||
         (price.isNotEmpty && perUnit == null) ||
         (discount.isNotEmpty && !ReceiptParser._onlyPrice.hasMatch(discount)) ||
-        unit.length > 24) {
+        unit.length > 24 ||
+        unit.isNotEmpty &&
+            qty?[2] != null &&
+            normalizeName(unit) != normalizeName(qty![2]!)) {
       return null;
     }
     return LineItem(

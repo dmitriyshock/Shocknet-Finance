@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:monekin/core/database/app_db.dart';
+import 'package:monekin/core/database/services/shocknight/analytics_service.dart';
 import 'package:monekin/core/database/services/shocknight/cloud_links.dart';
 import 'package:monekin/core/database/services/shocknight/gmail_sync.dart';
 import 'package:monekin/core/services/shocknight/gmail_api.dart';
@@ -13,6 +14,7 @@ import 'package:monekin/core/services/shocknight/network.dart';
 import 'database_fixture.dart';
 import 'google_fixture.dart';
 import 'memory_vault.dart';
+import 'receipt_blocks_test.dart' show verticalOFD;
 import 'receipt_parser_test.dart' show ofdExample;
 
 void main() {
@@ -754,6 +756,36 @@ void main() {
     };
   }
 
+  test('a vertical OFD letter posts one transaction, exactly two goods and two category amounts', () async {
+    multipart([verticalOFD]);
+    final result = await sync.refresh(await configure());
+    expect(result.imported, 1);
+    expect(result.review, 0);
+    expect((await db.select(db.transactions).get()).single.valueMinor, -86900);
+    final ticket = (await db.select(db.sfReceipts).get()).single;
+    expect(ticket.totalMinor, 86900);
+    expect(ticket.discountMinor, 0);
+    final items = await db.select(db.sfItems).get();
+    expect(items.map((e) => e.totalMinor), unorderedEquals([70000, 16900]));
+    expect(items.map((e) => e.categoryId), unorderedEquals(['2_4', '6_6']));
+    expect(items.singleWhere((e) => e.totalMinor == 70000).discountMinor, 4950);
+    final report = await AnalyticsService(db).report(
+      ReportWindow.forDate(DateTime(2025, 12, 21), WindowUnit.day),
+      now: DateTime(2025, 12, 22),
+    );
+    expect(report.expense, 86900);
+    expect(report.categoryTotals.map((e) => e.minor), [70000, 16900]);
+  });
+  test(
+    'a damaged item block stays in review without an automatic debit',
+    () async {
+      multipart([verticalOFD.replaceFirst('Сумма со скидкой: 700,00 ₽', '')]);
+      final result = await sync.refresh(await configure());
+      expect(result.review, 1);
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await db.select(db.sfItems).get(), isEmpty);
+    },
+  );
   test('A fiscal summary and its matching HTML receipt contribute one itemized expense', () async {
     multipart(['<div>${milk.replaceAll('\n', '<br>')}</div>', summary()]);
     final key = await configure();

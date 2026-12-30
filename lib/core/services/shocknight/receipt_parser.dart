@@ -5,6 +5,7 @@ import 'package:html/parser.dart' as html;
 import 'package:monekin/core/database/utils/minor_units.dart';
 import 'package:monekin/core/models/imports/draft.dart';
 
+part 'receipt_blocks.dart';
 part 'receipt_columns.dart';
 
 String cleanText(String value) => value
@@ -624,7 +625,7 @@ class ReceiptParser {
     caseSensitive: false,
   );
   static final _metadata = RegExp(
-    r'^(?:кассов|электронн(?:ый чек|ыми|ая оплата|ые средства)|дата|признак|адрес|кассир|телефон|сайт|инн|фп|фд|фн|ндс|в т\.?\s*ч|в том числе|нало[гч]|безнал|сумм|всего|позици|стоимость|итог|оплат|получено|сдача|скид|карт(?:а|ой|е|ы|у)(?:\s|:|$)|банковск|номер|товар[ы ]?$|чек|куплен|покупк|рн |облага|тип |поряд|цена|наименование|кол-во|магазин|поставщик|продавец|рег\.|место|офд|ккт|смена|оператор|платеж|заказ|возврат|приход|спасибо|скидка|бонус|кэшбэк|балл|подытог|предоплат|аванс|касса|сообщение|http|www\.)',
+    r'^(?:кассов|электронн(?:ый чек|ыми|ая оплата|ые средства)|дата|признак|адрес|кассир|телефон|сайт|инн|фп|фд|фн|ндс|в т\.?\s*ч|в том числе|нало[гч]|безнал|сумм|всего|позици|стоимость|итог|оплат|получено|сдача|общая скидка|скид|карт(?:а|ой|е|ы|у)(?:\s|:|$)|банковск|номер|товар[ы ]?$|чек|куплен|покупк|рн |облага|тип |поряд|цена|наименование|кол-во|магазин|поставщик|продавец|рег\.|место|офд|ккт|смена|оператор|платеж|заказ|возврат|приход|спасибо|скидка|бонус|кэшбэк|балл|подытог|предоплат|аванс|касса|сообщение|http|www\.)',
     caseSensitive: false,
   );
 
@@ -876,8 +877,10 @@ class ReceiptParser {
     int discount = 0;
     int? last;
     final items = <LineItem>[];
-    bool uncertain = false;
+    final blocks = _ReceiptBlocks(lines, merchant);
+    bool uncertain = blocks.incomplete;
     for (final (i, line) in lines.indexed) {
+      if (blocks.consumed.contains(i)) continue;
       final total = _total.firstMatch(line);
       if (total != null) {
         totals.add(MinorUnits.parse(total[1]!));
@@ -913,39 +916,48 @@ class ReceiptParser {
     bool? quantityFirst;
     _ReceiptColumns? columns;
     for (final (i, line) in lines.indexed) {
-      final cells = _ReceiptColumns.split(line);
-      final header = _ReceiptColumns.header(cells);
-      if (header != null) {
-        columns = header;
-        continue;
-      }
-      if (i == last || _total.hasMatch(line) || _totalHeader.hasMatch(line)) {
+      LineItem? product = blocks.items[i];
+      if (product != null) {
         columns = null;
-        continue;
-      }
-      if (line.contains('://') || _date.hasMatch(line)) continue;
-      LineItem? product;
-      if (columns != null && cells.length > 1) {
-        product = columns.item(cells);
-        if (product == null) {
-          if (!_metadata.hasMatch(line)) uncertain = true;
-          continue;
-        }
       } else {
-        columns = null;
-        // Outside a labelled table, do not treat promotions or payment
-        // details following the total as additional basket lines.
-        if (i >= (last ?? 0)) continue;
-        final key = line.toLowerCase();
-        final q = key.indexOf(RegExp(r'кол-?во|количество|кол\.'));
-        final p = key.indexOf('цена');
-        if (q >= 0 && p >= 0) {
-          quantityFirst = q < p;
+        if (blocks.consumed.contains(i)) continue;
+        final cells = _ReceiptColumns.split(line);
+        final header = _ReceiptColumns.header(cells);
+        if (header != null) {
+          columns = header;
           continue;
         }
-        if (_metadata.hasMatch(line)) continue;
-        product = _product(line, i > 0 ? lines[i - 1] : null, quantityFirst);
-        if (product == null) continue;
+        if (i == last || _total.hasMatch(line) || _totalHeader.hasMatch(line)) {
+          columns = null;
+          continue;
+        }
+        if (line.contains('://') || _date.hasMatch(line)) continue;
+        if (columns != null && cells.length > 1) {
+          product = columns.item(cells);
+          if (product == null) {
+            if (!_metadata.hasMatch(line)) uncertain = true;
+            continue;
+          }
+        } else {
+          columns = null;
+          // Outside a labelled table, do not treat promotions or payment
+          // details following the total as additional basket lines.
+          if (i >= (last ?? 0)) continue;
+          final key = line.toLowerCase();
+          final q = key.indexOf(RegExp(r'кол-?во|количество|кол\.'));
+          final p = key.indexOf('цена');
+          if (q >= 0 && p >= 0) {
+            quantityFirst = q < p;
+            continue;
+          }
+          if (_metadata.hasMatch(line)) continue;
+          product = _product(
+            line,
+            i > 0 && !blocks.consumed.contains(i - 1) ? lines[i - 1] : null,
+            quantityFirst,
+          );
+          if (product == null) continue;
+        }
       }
       if (items.length >= 1000) throw const FormatException('items');
       if (product.quantityMicros != null && product.priceMinor != null) {
