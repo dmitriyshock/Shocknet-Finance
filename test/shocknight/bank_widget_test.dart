@@ -19,6 +19,17 @@ void main() {
   tearDown(() async {
     await db.close();
   });
+  test('PDF exclusions explain counts in Russian without payment data', () {
+    final s = statementExclusions({
+      SkipReason.foreign: 2,
+      SkipReason.conflict: 1,
+      SkipReason.status: 3,
+    });
+    expect(s, contains('Пропущенные строки · 6'));
+    expect(s, contains('Другая валюта (2)'));
+    expect(s, contains('Противоречивые значения (1)'));
+    expect(s, contains('Не проведена или статус неизвестен (3)'));
+  });
   for (final width in [320.0, 390.0]) {
     testWidgets('map statement columns without writing at $width', (
       tester,

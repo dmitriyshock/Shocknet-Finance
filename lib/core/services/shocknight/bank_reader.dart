@@ -41,6 +41,14 @@ enum SkipReason {
   invalid,
 }
 
+/// Only aggregate reason counts leave the PDF reader, never rejected text.
+class UnreadableStatement extends FormatException {
+  UnreadableStatement(Map<SkipReason, int> rejected)
+    : reasons = Map.unmodifiable(rejected),
+      super('bank_pdf');
+  final Map<SkipReason, int> reasons;
+}
+
 typedef StatementResult = ({
   List<FinanceDraft> drafts,
   Map<int, SkipReason> skipped,
@@ -231,9 +239,10 @@ class StatementTable {
     this.sheet,
     this.hash,
     this.ordinal, {
-    this.unreadable = 0,
+    Map<SkipReason, int> exclusions = const {},
     List<int>? originalRows,
-  }) : _originalRows = originalRows == null
+  }) : exclusions = Map.unmodifiable(exclusions),
+       _originalRows = originalRows == null
            ? null
            : List.unmodifiable(originalRows) {
     if (originalRows != null && originalRows.length != sheet.rows.length) {
@@ -252,7 +261,8 @@ class StatementTable {
   final BookSheet sheet;
   final String hash;
   final int ordinal;
-  final int unreadable;
+  final Map<SkipReason, int> exclusions;
+  int get unreadable => exclusions.values.fold(0, (a, b) => a + b);
   final List<int>? _originalRows;
   late final int headerIndex = _header();
   int _header() {

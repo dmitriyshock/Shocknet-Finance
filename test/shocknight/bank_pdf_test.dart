@@ -155,6 +155,66 @@ void main() {
     expect(rows.map((d) => d.signedMinor), [-100, 200]);
     expect(rows.map((d) => d.merchant), ['Метро', 'Возврат']);
   });
+  test(
+    'signed prefixes, failed operations and fee columns are not ruble payments',
+    () {
+      final table = parse('''$tbank
+10.03.2026 10:17   PLN −120,00 Билет 4242
+10.03.2026 10:18   HKD -5,48 Паром 4242
+10.03.2026 10:19   −2,50 ₽ 17 ₽ Два столбца 4242
+10.03.2026 10:20   −12,01 ₽ Отклонено Платёж 4242
+10.03.2026 10:21   −1,00 ₽ Ошибка проведения операции 4242
+10.03.2026 10:22   −9,00 ₽ Покупка, операция не выполнена 4242
+10.03.2026 10:23   RUB −1,00 Метро 4242
+10.03.2026 10:24   ₽ +2,00 Возврат 4242
+10.03.2026 10:25   −1,00 ₽ Аптека Рубль 4242
+''');
+      expect(table.unreadable, 6);
+      expect(table.exclusions, {
+        SkipReason.foreign: 2,
+        SkipReason.conflict: 1,
+        SkipReason.status: 3,
+      });
+      final rows = table.read(account: 'sf-card').drafts;
+      expect(rows.map((d) => d.signedMinor), [-100, 200, -100]);
+      expect(rows.map((d) => d.merchant), ['Метро', 'Возврат', 'Аптека Рубль']);
+    },
+  );
+  test('repeated debit in rubles and a partial amount with additional digits are incompatible', () {
+    final table = parse('''$tbank
+10.03.2026 10:17 −12,34 ₽ −12.341р. Платёж 4242
+10.03.2026 10:18 −24,70 ₽ 531 USD Ресторан 4242
+10.03.2026 10:19 −73,00 ₽ Доплата 1,0000руб. Услуги 4242
+10.03.2026 10:20 −117,11 ₽ Кафе 4242
+''');
+    expect(table.unreadable, 3);
+    expect(table.read(account: 'sf-card').drafts.single.totalMinor, 11711);
+  });
+  test('an unreadable PDF exposes counts without rejected line content', () {
+    expect(
+      () => parse('''$tbank
+10.03.2026 10:17   −120,00 CHF Номер заказа 9876543
+10.03.2026 10:18   +11,11 ₽ отклонён возврат 4242
+10.03.2026 10:19   12,00 ₽ Магазин
+10.03.2026 10:21   -47,50 ₽ Операция отменена 4242
+10.03.2026 10:24   +33,00 ₽ Canceled Transaction
+'''),
+      throwsA(
+        isA<UnreadableStatement>()
+            .having((error) => error.reasons, 'safe counts', {
+              SkipReason.foreign: 1,
+              SkipReason.status: 3,
+              SkipReason.invalidAmount: 1,
+            })
+            .having((error) => error.source, 'no document', isNull)
+            .having(
+              (error) => error.toString(),
+              'no private values',
+              isNot(contains('9876543')),
+            ),
+      ),
+    );
+  });
   test('invalid date fields and excessive PDF volume are bounded', () {
     expect(
       () =>

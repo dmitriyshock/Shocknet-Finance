@@ -10,6 +10,7 @@ abstract final class _BankPdf {
     r'^\d\d[./]\d\d[./]\d{4}(?:\s+\d\d:\d\d(?::\d\d)?)?(?:\s+|$)',
   );
   static final _money = RegExp(
+    r'(?:(?<![а-яa-z])(?:руб\.?|rub|rur|₽)\s*)?'
     r'(?<![\d.,+−–—-])([+−–—-]\s*\d{1,3}(?:[ \t]?\d{3})*[.,]\d{2})(?!\d|[.,]\d)'
     r'(?:\s*(\p{Sc}|руб(?:лей|ля|ль)?\.?|[a-z]{3}(?![a-z])))?',
     caseSensitive: false,
@@ -18,13 +19,21 @@ abstract final class _BankPdf {
   // A currency may also be printed in front of the signed value, or on
   // its own line. Never turn forex operations into ruble movements.
   static final _foreign = RegExp(
-    r'(?!₽)\p{Sc}|(?<![a-z])(?:usd|eur|cny|kzt|kyr|kgs|byn|amd|gel|try|gbp|chf|azn|uah|jpy|uzs|aed)(?![a-z])',
+    r'(?!₽)\p{Sc}|(?<![a-z])(?:usd|eur|cny|kzt|kgs|byn|amd|gel|try|gbp|chf|azn|uah|jpy|uzs|aed)(?![a-z])|'
+    r'(?<![a-z])(?!(?:rub|rur))[a-z]{3}\s*(?=[+−–—-]\s*\d)',
     unicode: true,
     caseSensitive: false,
   );
   static final _extraAmount = RegExp(
-    r'\d+[.,]\d{2,}(?:\s|$|\p{Sc})|[+−–—-]\s*\d+(?:\s*₽|\s*руб)',
+    r'\d+[.,]\d{2,}(?=\s|$|\p{Sc}|р\.|руб|ru[br])|\d+\s*(?:₽|руб\.?|р\.|ru[br]\b)',
+    caseSensitive: false,
     unicode: true,
+  );
+  static final _notPosted = RegExp(
+    r'(?:^|[^а-яёa-z])(?:отклонен[ао]?|отказано|отменен[ао]?|не проведен[ао]?|не выполнен[ао]?|'
+    r'неуспешн(?:ая|о)|в обработке|на удержании|ожидает подтверждения|ошибка проведения|'
+    r'declined|failed|pending|cancell?ed)(?![а-яёa-z])',
+    caseSensitive: false,
   );
   static final _footer = RegExp(
     r'\n[ \t]*(?:итого\s+(?:поступлений|списаний|зачислений|за период)|остаток на (?:конец|начало)|'
@@ -66,7 +75,7 @@ abstract final class _BankPdf {
       ],
     ];
     final ids = <int>[0];
-    int missing = 0;
+    final exclusions = <SkipReason, int>{};
     for (int i = 0; i < starts.length; i++) {
       final start = starts[i];
       String block(int at) => text
@@ -87,9 +96,11 @@ abstract final class _BankPdf {
       }
       final stop = _footer.firstMatch(raw);
       if (stop != null) raw = raw.substring(0, stop.start);
-      final parsed = _payment(raw, cardColumn);
-      if (parsed == null) {
-        missing++;
+      final ({String amount, String name, String card}) parsed;
+      try {
+        parsed = _payment(raw, cardColumn);
+      } on SkipReason catch (reason) {
+        exclusions.update(reason, (n) => n + 1, ifAbsent: () => 1);
         continue;
       }
       table.add([
@@ -103,26 +114,35 @@ abstract final class _BankPdf {
       // previous file identity. They cannot collide with legacy row numbers.
       ids.add(old[start.start] ?? -start.start - 1);
     }
-    if (table.length < 2) throw const FormatException('bank_pdf');
+    if (table.length < 2) throw UnreadableStatement(exclusions);
     return StatementTable(
       BankFormat.pdf,
       (title: 'PDF', rows: table, epoch1904: false),
       hash,
       0,
-      unreadable: missing,
+      exclusions: exclusions,
       originalRows: ids,
     );
   }
 
-  static ({String amount, String name, String card})? _payment(
+  static ({String amount, String name, String card}) _payment(
     String source,
     bool cardColumn,
   ) {
-    if (source.isEmpty || source.length > 1500) return null;
+    if (source.isEmpty || source.length > 1500) throw SkipReason.invalid;
     final value = source.replaceFirst(_secondDate, '');
-    if (_foreign.hasMatch(value)) return null;
+    if (_notPosted.hasMatch(
+      value
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll('ё', 'е')
+          .replaceAll('Ё', 'Е'),
+    )) {
+      throw SkipReason.status;
+    }
+    if (_foreign.hasMatch(value)) throw SkipReason.foreign;
     final tokens = _money.allMatches(value).take(3).toList();
-    if (tokens.isEmpty || tokens.length > 2) return null;
+    if (tokens.isEmpty) throw SkipReason.invalidAmount;
+    if (tokens.length > 2) throw SkipReason.conflict;
     int? signed;
     for (final token in tokens) {
       final currency = token[2]?.toLowerCase().replaceAll('.', '');
@@ -136,21 +156,22 @@ abstract final class _BankPdf {
         'rub',
         'rur',
       }.contains(currency)) {
-        return null;
+        throw SkipReason.foreign;
       }
       try {
         final current = statementAmount(token[1]!);
-        if (current == 0 || signed != null && current != signed) return null;
+        if (current == 0) throw SkipReason.invalidAmount;
+        if (signed != null && current != signed) throw SkipReason.conflict;
         signed = current;
       } on FormatException {
-        return null;
+        throw SkipReason.invalidAmount;
       }
     }
     var name = value
         .replaceAll(_money, ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    if (_extraAmount.hasMatch(name)) return null;
+    if (_extraAmount.hasMatch(name)) throw SkipReason.conflict;
     String card = '';
     final suffix = _suffix.firstMatch(name);
     if (suffix != null) {
@@ -160,7 +181,7 @@ abstract final class _BankPdf {
     if (name.isEmpty ||
         name.length > 300 ||
         !RegExp('[а-яёa-z]', caseSensitive: false).hasMatch(name)) {
-      return null;
+      throw SkipReason.description;
     }
     return (amount: tokens.first[1]!, name: name, card: card);
   }

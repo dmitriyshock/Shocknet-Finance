@@ -34,6 +34,14 @@ String skipLabel(SkipReason why) => switch (why) {
   _ => t.sf.invalid,
 };
 
+String statementExclusions(Map<SkipReason, int> counts) {
+  final count = counts.values.fold(0, (a, b) => a + b);
+  return [
+    '${t.sf.bank_skipped} · $count',
+    for (final item in counts.entries) '${skipLabel(item.key)} (${item.value})',
+  ].join('\n');
+}
+
 Future<StatementResult> _extract(
   StatementTable table,
   ColumnMap columns,
@@ -106,11 +114,16 @@ class _BankPageState extends State<BankPage> {
       }
     } catch (e) {
       if (mounted) {
-        error =
-            e is FormatException &&
-                ['formula', 'relationship', 'zip_path'].contains(e.message)
-            ? t.sf.bank_active
-            : t.sf.bank_unknown;
+        error = switch (e) {
+          UnreadableStatement(:final reasons) => [
+            t.sf.bank_no_post,
+            statementExclusions(reasons),
+            t.sf.bank_pdf,
+          ].join('\n'),
+          FormatException(message: 'formula' || 'relationship' || 'zip_path') =>
+            t.sf.bank_active,
+          _ => t.sf.bank_unknown,
+        };
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -284,7 +297,7 @@ class _MappingState extends State<StatementMapping> {
       }
       final warning = [
         if (table.format == BankFormat.pdf) t.sf.bank_pdf,
-        if (table.unreadable != 0) '${t.sf.bank_skipped} · ${table.unreadable}',
+        if (table.exclusions.isNotEmpty) statementExclusions(table.exclusions),
         if (skipped.isNotEmpty) t.sf.bank_currency,
         for (final e in skipped.entries)
           '${skipLabel(e.key)} (${e.value.length}) · ${t.sf.bank_rows} ${e.value.take(12).join(', ')}${e.value.length > 12 ? '…' : ''}',
