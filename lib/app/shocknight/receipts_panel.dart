@@ -257,6 +257,7 @@ class _ReceiptsPanelState extends State<ReceiptsPanel> {
       'amount' => t.sf.check_total,
       'account' => t.sf.select_account,
       'ofd_link' => t.sf.ofd_found,
+      'multiple_receipts' => t.sf.multiple_receipts,
       'unrecognized' => t.sf.unrecognized,
       _ => t.sf.uncertain,
     },

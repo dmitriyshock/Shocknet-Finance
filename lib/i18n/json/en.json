@@ -2469,6 +2469,8 @@
     "unlink_prompt": "The refund will remain as a separate payment. The purchase and account balances will not change.",
     "refund_linked": "Linked to the purchase",
     "refund_unlinked": "Link removed",
-    "different_seller": "Tax identifiers differ. Check the original seller before confirming."
+    "different_seller": "Tax identifiers differ. Check the original seller before confirming.",
+    "multiple_receipts": "Several receipts or conflicting fiscal details",
+    "separate_receipts": "Check the original and share each receipt separately. One fiscal number must identify a single purchase."
   }
 }

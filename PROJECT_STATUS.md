@@ -2,9 +2,18 @@
 
 ## 30 декабря 2026
 
-### Предварительный выпуск 1.0.3
+### Стабильный выпуск 1.0.3
 
-В [GitHub Releases](https://github.com/dmitriyshock/Shocknet-Finance/releases/tag/v1.0.3) опубликованы APK, исходники и контрольные суммы. [Чистая сборка тега](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52692098696) прошла 641 тест Flutter и все девять сценариев Android 15. После локальной подписи [GitHub Actions](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52694963297) проверил сертификат и передал файлы. Сверены три значения SHA-256. Установка подписанного APK и обновление с 1.0.2 проверяются отдельно.
+В [GitHub Releases](https://github.com/dmitriyshock/Shocknet-Finance/releases/tag/v1.0.3) опубликованы APK, исходники и контрольные суммы. [Чистая сборка тега](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52692098696) прошла 641 тест Flutter и все девять сценариев Android 15. После локальной подписи [GitHub Actions](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52694963297) проверил сертификат и передал файлы. Сверены три значения SHA-256. Размер [установщика](https://github.com/dmitriyshock/Shocknet-Finance/releases/download/v1.0.3/Shocknet-Finance-1.0.3.apk) составляет 141 834 174 байта. Проверены подписи v2 и v3 и выравнивание на 16 КиБ.
+
+После загрузки из GitHub Releases пройдены 15 отдельных сценариев на эмуляторах x86_64. Использовались только синтетические данные с отключённой сетью в гостевой системе.
+
+| Проверка | Результат |
+| --- | --- |
+| [Android 7.0](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695161931), [Android 15](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695147731/job/163081069831) и [Android 16](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695158929) | Установка 1.0.3 поверх 1.0.2 сохранила PIN, одну операцию и её сумму. Повторный импорт и неверный PIN проверялись до обновления. |
+| [Основной набор Android 15](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695147731) | Успешны все девять сценариев. Среди них [отмена восстановления после обновления](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695147731/job/163081070100), [связь и отвязка возврата](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695147731/job/163081070262) и [передача нескольких чеков](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695147731/job/163081070329). |
+| [Проверка отпечатка](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695173140) | После отмены экран оставался закрытым. Зарегистрированный в эмуляторе тестовый отпечаток разблокировал приложение после завершения процесса. |
+| [Фото](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695175786), [фискальный QR](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695174625) и [обрезанный QR](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52695174830) | Системная камера Android 15 обработала искусственные изображения. Сверены 348,10 ₽ и 705,30 ₽. Из неполного кода после отмены и перезапуска не появилась операция. |
 
 SHA-256 APK 1.0.3
 
@@ -25,6 +34,8 @@ SHA-256 APK 1.0.3
 - [Полный QR-код](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52692877825/job/163073610230) дал сумму 705,30 ₽. [Обрезанный код](https://github.com/dmitriyshock/Shocknet-Finance/actions/runs/52692876700/job/163073606917) отправлен на проверку. После отказа от сохранения и перезапуска операций нет.
 
 ### После тега 1.0.3
+
+В рабочей ветке 1.0.4 неоднозначные фискальные номера из одного тела письма, в том числе в HTML при наличии другой версии, отправляются на ручную проверку. Распознаются полные названия реквизитов и одинаковые ФД и ФП с разным числом начальных нулей. Для разбора писем, чеков, очереди проверки, файлов и интерфейса пройдены 92 теста. Проверка Gmail использовала контролируемые ответы HTTP.
 
 В рабочей ветке 1.0.4 расширен анализ PDF-выписок Т-Банка. Для исключённых операций доступны причины и число пропусков. Пройдены 43 локальных теста импорта, экрана сопоставления и учёта. Добавлен отдельный сценарий для Android с искусственной PDF-выпиской. Проверка образца не устанавливает совместимость со всеми версиями документов банка.
 

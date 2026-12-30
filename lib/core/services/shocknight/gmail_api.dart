@@ -450,7 +450,9 @@ class GmailApi {
                 }
               : null,
         );
-        if (drafts.length > 1) conflict = true;
+        if (drafts.length > 1) {
+          throw const FormatException('multiple_receipts');
+        }
         for (final d in drafts) {
           // A structured bank/assistant import cannot originate from email.
           if (d.source != DraftSource.gmail || !d.hasReceipt) continue;
@@ -462,7 +464,14 @@ class GmailApi {
         }
       } on ServiceFailure {
         rethrow;
-      } on Exception {
+      } on Exception catch (error) {
+        if (error is FormatException &&
+            const {
+              'multiple_qr',
+              'multiple_receipts',
+            }.contains(error.message)) {
+          throw const FormatException('multiple_receipts');
+        }
         // A MIME alternative may have no receipt at all.
         if (mime == 'application/pdf' || mime == 'application/json') {
           conflict = true;

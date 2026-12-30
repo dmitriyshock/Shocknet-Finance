@@ -583,6 +583,47 @@ void main() {
     }
   });
 
+  test(
+    'two fiscal documents in one body remain unposted even with equal totals',
+    () async {
+      response = (uri) {
+        if (uri.queryParameters['format'] != 'full') return fallback(uri);
+        return message('$ofdExample\nФД: 13\nФП 000123\nИтого 700,00');
+      };
+      final result = await sync.refresh(await configure());
+      expect(result.review, 1);
+      expect(await db.select(db.transactions).get(), isEmpty);
+      final queued = await db.select(db.sfImports).getSingle();
+      expect(queued.state, 'review');
+      expect(queued.reason, 'multiple_receipts');
+      expect(queued.payload, isNull);
+    },
+  );
+
+  test(
+    'a valid alternative cannot hide conflicts reported by other message parts',
+    () async {
+      response = (uri) {
+        if (uri.queryParameters['format'] != 'full') return fallback(uri);
+        return {
+          'payload': {
+            'mimeType': 'multipart/alternative',
+            'parts': [
+              message(ofdExample)['payload'],
+              {
+                'mimeType': 'text/html',
+                'body': {'data': body('<div>$ofdExample</div><p>ФД: 17</p>')},
+              },
+            ],
+          },
+        };
+      };
+      final result = await sync.refresh(await configure());
+      expect(result.review, 1);
+      expect(await db.select(db.transactions).get(), isEmpty);
+    },
+  );
+
   test('conflicting receipt identity is retained for review without automatic debit', () async {
     response = (uri) {
       if (uri.queryParameters['format'] == 'metadata') {

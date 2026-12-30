@@ -250,6 +250,7 @@ class GmailSync {
             await record(switch (e.message) {
               'account_date' || 'account' => 'account',
               'ofd_link' => 'ofd_link',
+              'multiple_receipts' => 'multiple_receipts',
               _ => 'unrecognized',
             });
           } on http.ClientException {

@@ -229,7 +229,8 @@ class ReceiptParser {
         if (text.contains('\n')) {
           try {
             detailed = parseText(text, source: source, received: received);
-          } on FormatException {
+          } on FormatException catch (error) {
+            if (error.message == 'multiple_receipts') rethrow;
             detailed = null;
           }
         }
@@ -795,13 +796,68 @@ class ReceiptParser {
     return null;
   }
 
+  static ({String? inn, String? fn, String? fd, String? fp}) _identity(
+    String text,
+  ) {
+    // A letter can quote a previous check or print several documents
+    // with an identical total. Never commit the first identity by accident.
+    String? identity(String label, String digits, {bool decimal = false}) {
+      final pattern = RegExp(
+        r'(?:^|[\s(;,|])(?:№\s*)?(?:' +
+            label +
+            r')(?:\s+номер)?[\s:№#-]*(' +
+            digits +
+            r')(?!\d)',
+        caseSensitive: false,
+        multiLine: true,
+      );
+      String? first;
+      for (final m in pattern.allMatches(text)) {
+        final next = m[1]!;
+        if (first != null &&
+            !(decimal ? sameFiscalNumber(first, next) : first == next)) {
+          throw const FormatException('multiple_receipts');
+        }
+        first ??= next;
+      }
+      return first;
+    }
+
+    final inn = identity(
+      r'инн(?:\s+(?:продавца|пользователя))?',
+      r'\d{10}(?:\d{2})?',
+    );
+    final fn = identity(
+      r'фн|фискальный\s+накопитель|номер\s+фискального\s+накопителя',
+      r'\d{5,24}',
+    );
+    final fd = identity(
+      r'фд|фискальный\s+документ|номер\s+фискального\s+документа',
+      r'\d{1,24}',
+      decimal: true,
+    );
+    final fp = identity(
+      r'фпд?|фискальный\s+признак(?:\s+(?:фискального\s+)?документа)?',
+      r'\d{1,24}',
+      decimal: true,
+    );
+    return (inn: inn, fn: fn, fd: fd, fp: fp);
+  }
+
   FinanceDraft parseText(
     String raw, {
     DraftSource source = DraftSource.file,
     DateTime? received,
   }) {
     if (raw.length > maxText) throw const FormatException('limit');
-    final lines = cleanText(raw)
+    final cleaned = cleanText(raw);
+    if ('\n'.allMatches(cleaned).take(20001).length > 20000) {
+      throw const FormatException('limit');
+    }
+    // A discarded long URL or HTML line may still name a second FD.
+    // Scan the full bounded document before discarding oversized rows.
+    final (:inn, :fn, :fd, :fp) = _identity(cleaned);
+    final lines = cleaned
         .split('\n')
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty && s.length <= 1024)
@@ -847,18 +903,6 @@ class ReceiptParser {
       return v?[1];
     }
 
-    final inn = capture(
-      r'(?:^|\s)инн(?:\s+(?:продавца|пользователя))?[\s:№-]*(\d{10}(?:\d{2})?)(?:\D|$)',
-    );
-    final fn = capture(
-      r'(?:^|\s)(?:фн|фискальный накопитель)(?:\s+№)?[\s:№#-]*(\d{5,24})(?:\D|$)',
-    );
-    final fd = capture(
-      r'(?:^|\s)(?:фд|фискальный документ)(?:\s+№)?[\s:№#-]*(\d{1,24})(?:\D|$)',
-    );
-    final fp = capture(
-      r'(?:^|\s)(?:фпд?|фискальный признак)(?:\s+№)?[\s:№#-]*(\d{1,24})(?:\D|$)',
-    );
     final payment = capture(
       r'^(безналичн[а-яё ]*|банковской картой|оплата картой|наличными|электронными|сбп)\s*(?:[:\d]|$)',
     )?.trim();

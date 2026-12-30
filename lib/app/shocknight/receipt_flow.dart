@@ -182,15 +182,20 @@ Future<void> importReceipt(
       inform(context, t.sf.too_large);
       return;
     }
-    final links = content.expand(OfdLink.extract).toSet().toList();
+    final multiple =
+        e is FormatException &&
+        const {'multiple_receipts', 'multiple_qr'}.contains(e.message);
+    final links = multiple
+        ? <Uri>[]
+        : content.expand(OfdLink.extract).toSet().toList();
     if (links.isNotEmpty) {
       await importOfdLink(context, db, links, source: source);
       return;
     }
     final manual = await confirmAction(
       context,
-      t.sf.unrecognized,
-      t.sf.unrecognized_tip,
+      multiple ? t.sf.multiple_receipts : t.sf.unrecognized,
+      multiple ? t.sf.separate_receipts : t.sf.unrecognized_tip,
       action: t.sf.manual_entry,
     );
     if (manual && context.mounted) {
