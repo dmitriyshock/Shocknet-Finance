@@ -13,7 +13,7 @@ on:
       suite:
         description: Optional single scenario for a manual device run
         type: choice
-        options: [all, smoke, documents, backup, export, statement, voice, analytics, ledger, shares]
+        options: [all, smoke, documents, backup, export, statement, bank-pdf, voice, analytics, ledger, shares]
         default: all
       worker_probe:
         description: Test Android WorkManager after process death (isolated emulator, about 40 minutes)

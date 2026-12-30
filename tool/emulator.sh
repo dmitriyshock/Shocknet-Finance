@@ -120,7 +120,7 @@ case "${TEST_SUITE:-smoke}" in
       suite+=("$apk")
     fi
     ;;
-  export|statement|voice|analytics) suite=(tool/emulator_reports.py "$TEST_SUITE") ;;
+  export|statement|bank-pdf|voice|analytics) suite=(tool/emulator_reports.py "$TEST_SUITE") ;;
   *) exit 64 ;;
 esac
 if ! python3 "${suite[@]}"; then

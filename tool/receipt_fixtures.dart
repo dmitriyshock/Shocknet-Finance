@@ -56,6 +56,30 @@ Future<void> main(List<String> args) async {
       'Итого 348,10',
     ]),
   );
+  // Generated PDF for exercising the Android text extraction path. All
+  // names and values are test inputs, with no imported statement or logo.
+  final statement = pw.Document();
+  statement.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(28),
+      build: (_) => ticket([
+        'Тест импорта Т-Банк',
+        'Синтетические данные для проверки. Образец не выпущен банком.',
+        'Дата и время операции    Дата списания',
+        'Сумма операции    Сумма платежа    Описание    Номер карты',
+        '02.03.2026 10:17   03.03.2026 09:00',
+        '−1 234,56 ₽   -1234.56 RUB    Лента    *7777',
+        '05.03.2026 19:04   06.03.2026 00:41',
+        '+1 200,01 ₽   +1 200,01 RUR    Возврат покупки    *4242',
+        '07.03.2026 12:31   07.03.2026 17:05',
+        '−20,00 EUR   −1 702,90 ₽    Конвертация    *7777',
+        'Итого поступлений за период +1 200,01 ₽',
+      ]),
+    ),
+  );
+  await File('${dir.path}/statement.pdf').writeAsBytes(await statement.save());
+
   pw.Widget qr(double size) => pw.BarcodeWidget(
     data: 't=20251221T0914&s=705.30&fn=0000000000000001&i=12&fp=0001&n=1',
     barcode: pw.Barcode.qrCode(),

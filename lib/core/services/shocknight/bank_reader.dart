@@ -9,6 +9,8 @@ import 'documents.dart';
 import 'receipt_parser.dart';
 import 'xlsx_reader.dart';
 
+part 'bank_pdf.dart';
+
 enum BankColumn {
   date,
   amount,
@@ -230,7 +232,13 @@ class StatementTable {
     this.hash,
     this.ordinal, {
     this.unreadable = 0,
-  }) {
+    List<int>? originalRows,
+  }) : _originalRows = originalRows == null
+           ? null
+           : List.unmodifiable(originalRows) {
+    if (originalRows != null && originalRows.length != sheet.rows.length) {
+      throw const FormatException('rows');
+    }
     if (sheet.rows.isEmpty || sheet.rows.length > 10050) {
       throw const FormatException('rows');
     }
@@ -245,6 +253,7 @@ class StatementTable {
   final String hash;
   final int ordinal;
   final int unreadable;
+  final List<int>? _originalRows;
   late final int headerIndex = _header();
   int _header() {
     var score = -1, index = 0;
@@ -448,7 +457,9 @@ class StatementTable {
           source: DraftSource.bank,
           accountId: incoming ? null : accountId,
           destinationId: incoming ? accountId : null,
-          fileHash: digestBytes(utf8.encode('$hash/$ordinal/$row')),
+          fileHash: digestBytes(
+            utf8.encode('$hash/$ordinal/${_originalRows?[row] ?? row}'),
+          ),
           bankId: id.isEmpty ? null : id,
           inn: RegExp(r'^\d{10}(?:\d{2})?$').hasMatch(inn) ? inn : null,
           needsReview:
@@ -489,7 +500,7 @@ class BankReader {
       ];
     }
     if (input.kind == DocumentKind.pdf && pdfText != null) {
-      return [_pdf(cleanText(pdfText), hash)];
+      return [_BankPdf.read(cleanText(pdfText), hash)];
     }
     if (input.kind != DocumentKind.text) throw const FormatException('bank');
     String text = input.decode().trim();
@@ -576,79 +587,6 @@ class BankReader {
       (title: 'JSON', rows: table, epoch1904: false),
       hash,
       0,
-    );
-  }
-
-  /// Extract only signed, unambiguous amounts. Missing or conflicting values
-  /// are counted for review and never inferred from running balances.
-  static StatementTable _pdf(String text, String hash) {
-    if (text.length > 1000000) throw const FormatException('bank_pdf');
-    final table = <List<String>>[
-      ['date', 'amount', 'description', 'currency'],
-    ];
-    final dates = RegExp(
-      r'(?:^|\n)[ \t]*(\d\d[./]\d\d[./]\d{4})(?:\s+(\d\d:\d\d(?::\d\d)?))?',
-    );
-    final starts = dates.allMatches(text).toList();
-    final amount = RegExp(
-      r'([+−–—-]\s*\d{1,3}(?:[ ]?\d{3})*[.,]\d{2})(?:\s*(₽|руб\.?|RUB|EUR|USD|€|\$))?',
-      caseSensitive: false,
-    );
-    int missing = 0;
-    for (int i = 0; i < starts.length; i++) {
-      final start = starts[i];
-      int last = i;
-      String chunk() => text
-          .substring(
-            starts[last].end,
-            last + 1 < starts.length ? starts[last + 1].start : text.length,
-          )
-          .trim();
-      if (last + 1 < starts.length && chunk().isEmpty) last++;
-      i = last;
-      final value = chunk();
-      if (value.length > 1500) {
-        missing++;
-        continue;
-      }
-      final matches = amount.allMatches(value).toList();
-      if (matches.isEmpty ||
-          matches.map((m) => m[1]).toSet().length != 1 ||
-          matches.any(
-            (m) => ['EUR', 'USD', '€', r'$'].contains(m[2]?.toUpperCase()),
-          )) {
-        missing++;
-        continue;
-      }
-      final name = value
-          .replaceAll(amount, ' ')
-          .replaceFirst(
-            RegExp(r'^\s*\d\d[./]\d\d[./]\d{4}(?:\s+\d\d:\d\d(?::\d\d)?)?'),
-            '',
-          )
-          .replaceFirst(RegExp(r'\s+\*?\d{4}\s*$'), '')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
-      if (name.isEmpty ||
-          name.length > 300 ||
-          !RegExp('[а-яёa-z]', caseSensitive: false).hasMatch(name)) {
-        missing++;
-        continue;
-      }
-      table.add([
-        '${start[1]} ${start[2] ?? ''}'.trim(),
-        matches.first[1]!,
-        name,
-        'RUB',
-      ]);
-    }
-    if (table.length < 2) throw const FormatException('bank_pdf');
-    return StatementTable(
-      BankFormat.pdf,
-      (title: 'PDF', rows: table, epoch1904: false),
-      hash,
-      0,
-      unreadable: missing,
     );
   }
 }

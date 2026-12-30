@@ -12,7 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
-from emulator_files import DEST, choose_file, fresh_start, wait_for
+from emulator_files import DEST, choose_file, fresh_start, install_fixture, wait_for
 from emulator_smoke import (
     offline,
     PACKAGE, adb, find, screen, share, shell, start, tap, tap_scrolled, text, touch, tree,
@@ -135,6 +135,38 @@ def import_csv():
     joined = re.sub(r"\s+", "", " ".join(labels))
     assert "2500,55₽" in joined and "45000₽" in joined
     screen("03-after-import")
+
+
+def check_bank_pdf():
+    install_fixture("statement.pdf")
+    for attempt in (1, 2):
+        settings("Загрузить выписку")
+        tap("Выбрать выписку")
+        choose_file("statement.pdf")
+        find("Т-Банк")
+        find("Карта")
+        tap("Предпросмотр")
+        find("Выбрано 0")
+        find("Пропущенные строки · 1")
+        find("Лента")
+        find("Возврат покупки")
+        screen("pdf-review-" + str(attempt))
+        assert not any("Конвертация" in text(n) for n in tree().iter("node"))
+        tap("Выбрать все")
+        find("Выбрано 2")
+        tap("Добавить выбранные")
+        find("Счета")
+        fresh_start()
+        tap("Операции")
+        find("Лента")
+        find("Возврат покупки")
+        labels = [text(n) for n in tree().iter("node") if n.get("package") == PACKAGE]
+        for seller, amount in (("Лента", "1234,56₽"), ("Возврат покупки", "1200,01₽")):
+            visible = [re.sub(r"\s+", "", row) for row in labels if seller in row]
+            assert len(visible) == 1 and amount in visible[0], "Statement row missing or duplicated"
+        screen("pdf-history-" + str(attempt))
+        tap("Главная")
+    print("Confirmed PDF preview on Android, equal debit columns, refund, foreign row exclusion and idempotent re-import", flush=True)
 
 
 def check_statement():
@@ -268,7 +300,7 @@ def main():
     offline()
     start()
     find("Задайте начальный баланс")
-    {"statement": check_statement, "export": check_export, "voice": check_transcript,
+    {"bank-pdf": check_bank_pdf, "statement": check_statement, "export": check_export, "voice": check_transcript,
      "analytics": check_analytics}[sys.argv[1]]()
 
 

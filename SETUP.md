@@ -141,6 +141,7 @@ gh release edit "$tag" -R "$repo" --draft=false
 - **analytics** записывает два чека. Проверяет сумму только одного товара, изменение его цены, переход к минимальной и соседним ценам, открытие исходной покупки с её полной суммой.
 - **camera**, **camera-qr**, **camera-crop** используют [режим imagefile Android Emulator](https://developer.android.com/studio/run/emulator-commandline). На API 35 системной камере передаётся только синтетический образец чека, фискального QR-кода или его фрагмента. Доступа к веб-камере нет. После отмены фотографирования и после отказа от сохранения история должна оставаться пустой.
 - **auth** запускается отдельно на API 35. Только в одноразовом AVD GitHub без сети устанавливается тестовый PIN эмулятора и регистрируется синтетический отпечаток через Android Settings. Проверка не использует личный телефон или реальные биометрические данные. Она не входит в обязательную матрицу **all**.
+- **bank-pdf** предназначен для 1.0.4 и новее. Использует локальный файл statement.pdf, проверяет пропущенную валютную строку, равные колонки сумм, возврат, ручное выделение и повторный импорт после перезапуска.
 - **ledger** отдельно проверяет ручное добавление дохода и расхода, перевод между своими счетами и частичный возврат с перезапусками. Начиная с 1.0.3 отдельно проверяется отмена и повторная привязка возврата к покупке.
 - **shares** для сборок с 1.0.3 проверяет получение нескольких файлов из системного приложения Android и отдельного сообщения во время просмотра. Этот сценарий можно повторить отдельно. В ручной сборке Android с включённым **device** выберите **suite → shares**. Поле **reuse** позволяет указать идентификатор собственной проверенной сборки с артефактом unsigned.
 - **reports** запускает группу export, statement, voice и analytics на разных эмуляторах.
@@ -150,7 +151,7 @@ gh release edit "$tag" -R "$repo" --draft=false
 
 ~~~sh
 dart run tool/receipt_fixtures.dart build/receipt-samples
-cp build/receipt-samples/ticket.pdf test/fixtures/android/
+cp build/receipt-samples/ticket.pdf build/receipt-samples/statement.pdf test/fixtures/android/
 for file in paper matrix camera-qr; do
   pdftoppm -r 180 -singlefile -png "build/receipt-samples/$file.pdf" "test/fixtures/android/$file"
 done
