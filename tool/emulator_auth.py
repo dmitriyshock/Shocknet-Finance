@@ -57,6 +57,19 @@ def enroll():
             shell("input", "keyevent", "ENTER")
             time.sleep(2)
             continue
+        # This is the local AOSP sensor onboarding screen on our empty,
+        # offline emulator. Only the emulator console creates finger events.
+        # Do not handle any account, network or service consent dialog.
+        if (entered and "how it works" in labels and
+                "fingerprint unlock creates a unique model" in words and
+                "never leaves the phone" in words and
+                "all processing occurs securely on your phone" in words and
+                "not now" in labels and "i agree" in labels):
+            next_step = next(n for n in visible if text(n).lower() == "i agree"
+                             and n.get("clickable") == "true")
+            touch(next_step)
+            print("Local fingerprint setup on the synthetic test AVD", flush=True)
+            continue
         if scans and ("fingerprint added" in words or "fingerprint set up" in words):
             done = next((n for n in visible if text(n).lower() == "done"), None)
             if done is not None:
@@ -64,7 +77,8 @@ def enroll():
                 print("Android Settings enrolled a simulated fingerprint", flush=True)
                 return
         if any(s in words for s in ("touch the sensor", "lift", "touch the fingerprint",
-                                    "place your finger", "touch and lift", "locate the sensor")):
+                                    "place your finger", "touch and lift", "locate the sensor",
+                                    "touch sensor", "locate your fingerprint sensor", "find the sensor")):
             scan(FINGER)
             scans += 1
             continue
