@@ -112,7 +112,15 @@ class _AccountFormPageState extends State<AccountFormPage> {
 
       iniValue = _accountToEdit.iniValue;
     } else {
-      iniValue = double.parse(_balanceController.text);
+      final amount = readFormNumber(
+        _balanceController.text,
+        decimalPlaces: _currency!.decimalPlaces,
+      );
+      if (amount == null) {
+        MonekinSnackbar.error(SnackbarParams(t.sf.invalid_number));
+        return;
+      }
+      iniValue = amount;
     }
 
     // Accounts are grouped by an exact match of this text, so a stray space
@@ -125,6 +133,8 @@ class _AccountFormPageState extends State<AccountFormPage> {
       groupName: groupName.isEmpty ? null : groupName,
       displayOrder: _accountToEdit?.displayOrder ?? 10,
       iniValue: iniValue,
+      iniValueMinor: _accountToEdit?.iniValueMinor,
+      iniValueScale: _accountToEdit?.iniValueScale,
       date: _openingDate,
       closingDate: _closeDate,
       type: _type,

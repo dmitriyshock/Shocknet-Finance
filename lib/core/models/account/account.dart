@@ -160,6 +160,8 @@ class Account extends AccountInDB {
     id: account.id,
     currency: currency,
     iniValue: account.iniValue,
+    iniValueMinor: account.iniValueMinor,
+    iniValueScale: account.iniValueScale,
     date: account.date,
     displayOrder: account.displayOrder,
     description: account.description,

@@ -30,13 +30,18 @@ enum RubColumn {
 
   const RubColumn(this.field);
   final String field;
-  String get kopecks {
+  String get kopecks => atPrecision(2);
+
+  /// Both scales are powers of ten. The integer divisions are exact before
+  /// choosing the nearest representable amount at the target precision.
+  String atPrecision(int digits) {
+    final target = MinorUnits.scale(digits);
     final value = '${field}Minor';
     final scale = '${field}Scale';
     return '''(CASE
-      WHEN $scale=100 THEN $value
-      WHEN $scale<100 THEN $value*(100/$scale)
-      ELSE ($value + CASE WHEN $value<0 THEN -($scale/200) ELSE $scale/200 END)/($scale/100)
+      WHEN $scale=$target THEN $value
+      WHEN $scale<$target THEN $value*($target/$scale)
+      ELSE ($value + CASE WHEN $value<0 THEN -($scale/(2*$target)) ELSE $scale/(2*$target) END)/($scale/$target)
       END)''';
   }
 }

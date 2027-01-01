@@ -91,6 +91,37 @@ def check_import(name, amount, merchant):
     print(f"{name} opened in the editor with the expected seller and exact amount", flush=True)
 
 
+def check_position_warning():
+    # The receipt balances exactly, but the stated line price, quantity and
+    # discount yield 190.10 instead of the printed 123.45.
+    payload = json.dumps({"format": "shocknet.import", "version": 1, "operations": [{
+        "merchant": "Маркет", "totalMinor": 12345, "receipt": True, "accountId": "sf-card",
+        "date": datetime.now().strftime("%Y-%m-%dT00:00:00"),
+        "items": [{"name": "Кофе", "priceMinor": 10010, "quantityMicros": 2000000,
+                   "discountMinor": 1010, "totalMinor": 12345}],
+    }]}, ensure_ascii=False, separators=(",", ":"))
+    for action in ("Отмена", "Подтвердить"):
+        share(payload)
+        find("Цена, количество и скидка не совпадают")
+        screen("conflicting-line")
+        tap(action)
+        find("Общий баланс")
+        if action == "Отмена":
+            find("Задайте начальный баланс")
+        else:
+            find("Маркет")
+        fresh_start()
+        if action == "Отмена":
+            find("Задайте начальный баланс")
+        else:
+            find("Маркет")
+            labels = re.sub(r"\s+", "", " ".join(
+                text(n) for n in tree().iter("node") if n.get("package") == PACKAGE))
+            assert "123,45₽" in labels, "Printed total missing after manual approval"
+            assert "190,10₽" not in labels and "246,90₽" not in labels
+    print("Inconsistent line warning allowed cancellation and saved only the confirmed printed total", flush=True)
+
+
 def check_documents():
     for name in ("paper.png", "matrix.png", "ticket.pdf"):
         install_fixture(name)
@@ -100,6 +131,10 @@ def check_documents():
     fresh_start()
     find("Задайте начальный баланс")
     print("Android PDF extraction, Russian OCR and QR preview worked offline without saving", flush=True)
+    code = re.search(r"versionCode=(\d+)", shell("dumpsys", "package", PACKAGE))
+    assert code, "Installed version code missing"
+    if int(code.group(1)) >= 5:
+        check_position_warning()
 
 
 def send_example(name, amount):

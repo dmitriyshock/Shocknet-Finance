@@ -75,7 +75,7 @@ def confirm(label):
     touch(wait_for(choices, label))
 
 
-def link_existing_credit():
+def link_existing_credit(after_refund):
     touch(find("120,13"))
     find("Детали операции")
     tap_scrolled("Отвязать возврат")
@@ -83,7 +83,7 @@ def link_existing_credit():
     confirm("Отвязать возврат")
     find("Связать с покупкой")
     fresh_start()
-    check_balance("47644,86", "355,14")
+    check_balance(after_refund, "355,14")
     tap("Операции")
     touch(find("120,13"))
     tap_scrolled("Связать с покупкой")
@@ -101,22 +101,53 @@ def link_existing_credit():
     find("Связанные возвраты")
     screen("05-relinked")
     fresh_start()
-    check_balance("47644,86", "355,14")
+    check_balance(after_refund, "355,14")
     tap("Операции")
     touch(find("120,13"))
     find("Отвязать возврат")
     print("Unlink, cancel, relink and restart preserved the original two amounts and balance", flush=True)
 
 
+def set_openings():
+    tap("Задайте начальный баланс", exact=False)
+    find("Начальный баланс")
+    dismiss_keyboard()
+    enter(fields()[0], "1234,56")
+    enter(fields()[1], "50.45")
+    actual = [f.get("text", "").replace(",", ".") for f in fields()[:2]]
+    assert actual == ["1234.56", "50.45"], "Opening amounts did not round-trip"
+    screen("00-openings")
+    tap("Сохранить")
+    find("Общий баланс")
+    wait_for(lambda nodes: next((n for n in nodes
+        if n.get("package") == PACKAGE and "1285,01₽" in re.sub(r"\s+", "", text(n))), None),
+        "opening balance")
+    fresh_start()
+    find("Общий баланс")
+    labels = re.sub(r"\s+", "", " ".join(
+        text(n) for n in tree().iter("node") if n.get("package") == PACKAGE))
+    assert "1285,01₽" in labels, "Opening balances missing after restart"
+    assert "Задайтеначальныйбаланс" not in labels
+    print("Both decimal separators and two opening balances survived restart", flush=True)
+
+
 def main():
     offline()
     start()
     find("Задайте начальный баланс")
+    package = shell("dumpsys", "package", PACKAGE)
+    code = re.search(r"versionCode=(\d+)", package)
+    assert code, "Installed version code missing"
+    with_openings = int(code.group(1)) >= 5
+    if with_openings:
+        set_openings()
+    after_debit = "48809,74" if with_openings else "47524,73"
+    after_refund = "48929,87" if with_openings else "47644,86"
     add("Доход", "48000", "Salary")
     add("Расход", "475.27", "Coffee")
-    check_balance("47524,73", "475,27")
+    check_balance(after_debit, "475,27")
     add("Перевод", "2500", "Wallet")
-    check_balance("47524,73", "475,27")
+    check_balance(after_debit, "475,27")
     screen("01-transfer")
     print("A transfer between two accounts changed neither spending nor total balance", flush=True)
     tap("Операции")
@@ -134,7 +165,7 @@ def main():
     tap("Сохранить")
     find("Детали операции")
     fresh_start()
-    check_balance("47644,86", "355,14")
+    check_balance(after_refund, "355,14")
     screen("03-final")
     tap("Операции")
     find("Salary")
@@ -144,11 +175,8 @@ def main():
         assert amount in amounts, "An original posting is missing"
     screen("04-postings")
     print("The partial refund reduced expenses and preserved both postings after restart", flush=True)
-    package = shell("dumpsys", "package", PACKAGE)
-    code = re.search(r"versionCode=(\d+)", package)
-    assert code, "Installed version code missing"
     if int(code.group(1)) >= 4:
-        link_existing_credit()
+        link_existing_credit(after_refund)
 
 
 if __name__ == "__main__":

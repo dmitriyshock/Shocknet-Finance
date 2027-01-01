@@ -105,6 +105,10 @@ typedef Balance = ({
   String name,
   int minor,
   int opening,
+  int rawOpening,
+  int openingScale,
+  String currency,
+  int digits,
   bool saving,
 });
 typedef CategoryInfo = ({
@@ -491,28 +495,37 @@ class AnalyticsService {
 
   /// Balances reflect the ledger, independent of the reporting category filter.
   /// Never perform a silent 1:1 conversion for a non-ruble account.
-  Future<List<Balance>> balances(DateTime before) async {
+  Future<List<Balance>> balances(DateTime before) =>
+      currencyBalances(before, currency: 'RUB', digits: 2);
+
+  /// Cash accounts are valued only in the selected native currency. A transfer
+  /// from a different one contributes its recorded destination amount.
+  Future<List<Balance>> currencyBalances(
+    DateTime before, {
+    required String currency,
+    required int digits,
+  }) async {
     final result = await db.rows(
       '''
       WITH movement AS (
         SELECT t.accountID AS a,
-          (CASE WHEN t.type='T' THEN -1 ELSE 1 END) * ${RubColumn.posted.kopecks} AS v
+          (CASE WHEN t.type='T' THEN -1 ELSE 1 END) * ${RubColumn.posted.atPrecision(digits)} AS v
         FROM transactions t JOIN accounts src ON t.accountID=src.id
         WHERE t.date<? AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('P','V'))
-          AND src.currencyId='RUB'
+          AND src.currencyId=?
         UNION ALL
-        SELECT t.receivingAccountID AS a, COALESCE(${RubColumn.arrival.kopecks},${RubColumn.posted.kopecks}) AS v
+        SELECT t.receivingAccountID AS a, COALESCE(${RubColumn.arrival.atPrecision(digits)},${RubColumn.posted.atPrecision(digits)}) AS v
         FROM transactions t JOIN accounts src ON t.accountID=src.id
         WHERE t.date<? AND t.type='T' AND t.intervalPeriod IS NULL AND (t.status IS NULL OR t.status NOT IN ('P','V'))
-          AND (src.currencyId='RUB' OR t.valueInDestinyMinor IS NOT NULL)
+          AND (src.currencyId=? OR t.valueInDestinyMinor IS NOT NULL)
       )
-      SELECT a.id,a.name,a.isSaving,${RubColumn.opening.kopecks} AS opening,
-        ${RubColumn.opening.kopecks} + COALESCE(SUM(m.v),0) AS balance
+      SELECT a.id,a.name,a.isSaving,a.iniValueMinor,a.iniValueScale,${RubColumn.opening.atPrecision(digits)} AS opening,
+        ${RubColumn.opening.atPrecision(digits)} + COALESCE(SUM(m.v),0) AS balance
       FROM accounts a LEFT JOIN movement m ON a.id=m.a
-      WHERE a.currencyId='RUB' AND a.type='money' AND a.date<? AND (a.closingDate IS NULL OR a.closingDate>=?)
+      WHERE a.currencyId=? AND a.type='money' AND a.date<? AND (a.closingDate IS NULL OR a.closingDate>=?)
       GROUP BY a.id ORDER BY a.displayOrder,a.name
     ''',
-      [before, before, before, before],
+      [before, currency, before, currency, currency, before, before],
     );
     return [
       for (final r in result)
@@ -521,6 +534,10 @@ class AnalyticsService {
           name: r.read<String>('name'),
           minor: r.read<int>('balance'),
           opening: r.read<int>('opening'),
+          rawOpening: r.read<int>('iniValueMinor'),
+          openingScale: r.read<int>('iniValueScale'),
+          currency: currency,
+          digits: digits,
           saving: r.data['isSaving'] == 1,
         ),
     ];

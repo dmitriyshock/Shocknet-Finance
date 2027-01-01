@@ -19,6 +19,8 @@ class AccountService {
   final AppDB db;
 
   AccountService._(this.db);
+  @visibleForTesting
+  AccountService.forTesting(this.db);
   static final AccountService instance = AccountService._(AppDB.instance);
 
   Future<int> insertAccount(AccountInDB account) {
@@ -27,7 +29,17 @@ class AccountService {
 
   Future<bool> updateAccount(AccountInDB account) => db.transaction(() async {
     await LedgerLinks(db).guardAccount(account);
-    return db.update(db.accounts).replace(account);
+    // A rename, a reorder or closing a stale copy of an account must never
+    // restore an older balance. Only BalanceUpdates edits existing openings.
+    final values = account
+        .toCompanion(false)
+        .copyWith(
+          id: const Value.absent(),
+          iniValueMinor: const Value.absent(),
+          iniValueScale: const Value.absent(),
+        );
+    final query = db.update(db.accounts)..where((a) => a.id.equals(account.id));
+    return await query.write(values) == 1;
   });
 
   Future<int> deleteAccount(String accountId) =>

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:monekin/app/accounts/all_accounts_page.dart';
+import 'package:monekin/core/database/services/shocknight/balance_updates.dart';
 import 'package:monekin/core/database/services/user-setting/private_mode_service.dart';
 
 import 'charts.dart';
@@ -272,19 +273,17 @@ Future<void> openingBalances(
   );
   if (result == null) return;
   try {
-    await db.transaction(() async {
-      for (final account in accounts) {
-        final n = await db.writeSql(
-          db.accounts,
-          'UPDATE accounts SET iniValueMinor=? WHERE id=? AND currencyId=? AND iniValueMinor=? AND iniValueScale=100',
-          [result[account.id], account.id, 'RUB', account.opening],
-        );
-        if (n != 1) throw const FormatException('changed');
-      }
-    });
+    await BalanceUpdates(db).setOpenings(accounts, result);
     if (context.mounted) inform(context, t.sf.saved);
   } catch (e) {
-    if (context.mounted) inform(context, reasonFor(e));
+    if (context.mounted) {
+      inform(
+        context,
+        e is FormatException && e.message == 'changed'
+            ? t.sf.balance_changed
+            : reasonFor(e),
+      );
+    }
   }
 }
 
