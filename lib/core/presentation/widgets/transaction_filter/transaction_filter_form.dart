@@ -367,7 +367,7 @@ class _TransactionFilterFormState extends State<TransactionFilterForm> {
                       controller: _minAmountController,
                       decoration: InputDecoration(
                         labelText: t.transaction.filters.from_value,
-                        hintText: 'Ex.: 200',
+                        hintText: t.sf.amount_example,
                         suffixText: prefCurrencySnapshot.data?.symbol,
                       ),
                       keyboardType: TextInputType.number,
@@ -417,7 +417,7 @@ class _TransactionFilterFormState extends State<TransactionFilterForm> {
                       controller: _maxAmountController,
                       decoration: InputDecoration(
                         labelText: t.transaction.filters.to_value,
-                        hintText: 'Ex.: 200',
+                        hintText: t.sf.amount_example,
                         suffixText: prefCurrencySnapshot.data?.symbol,
                       ),
                       keyboardType: TextInputType.number,

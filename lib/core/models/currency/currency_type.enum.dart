@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart' show Icons, IconData;
+import 'package:monekin/i18n/generated/translations.g.dart';
 
 enum CurrencyType {
   fiat(0),
@@ -10,6 +11,12 @@ enum CurrencyType {
 
   static CurrencyType fromDb(int value) =>
       CurrencyType.values.firstWhere((e) => e.dbValue == value);
+
+  String localizedName(Translations t) => switch (this) {
+    CurrencyType.fiat => t.currencies.types.fiat,
+    CurrencyType.crypto => t.currencies.types.crypto,
+    CurrencyType.custom => t.currencies.types.other,
+  };
 
   IconData get icon {
     switch (this) {

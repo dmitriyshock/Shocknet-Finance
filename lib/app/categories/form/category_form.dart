@@ -249,7 +249,7 @@ class _CategoryFormPageState extends State<CategoryFormPage> {
                           maxLength: maxLabelLenghtForDisplayNames,
                           decoration: InputDecoration(
                             labelText: '${t.categories.name} *',
-                            hintText: 'Ex.: Food',
+                            hintText: t.sf.category_example,
                           ),
                           validator: (value) =>
                               fieldValidator(value, isRequired: true),

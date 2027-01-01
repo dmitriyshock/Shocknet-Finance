@@ -251,9 +251,8 @@ class DashboardPageState extends State<DashboardPage> {
                 physics: AppUtils.hasPointerInput
                     ? null
                     : AlwaysScrollableScrollPhysics(
-                        parent: ScrollConfiguration.of(
-                          context,
-                        ).getScrollPhysics(context),
+                        parent: ScrollConfiguration.of(context)
+                            .getScrollPhysics(context),
                       ),
                 padding: const EdgeInsets.only(bottom: 32),
                 child: PageContent(
@@ -546,7 +545,7 @@ class DashboardPageState extends State<DashboardPage> {
                       ),
                     ),
                     Text(
-                      userName ?? 'User',
+                      userName ?? t.sf.profile,
                       softWrap: false,
                       style: Theme.of(context).textTheme.titleMedium!.copyWith(
                         fontSize: 18,

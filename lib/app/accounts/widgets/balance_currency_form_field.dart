@@ -49,7 +49,7 @@ class AmountAndCurrencyFormField extends StatelessWidget {
           controller: amountController,
           decoration: InputDecoration(
             labelText: amountLabel + (isRequired ? ' *' : ''),
-            hintText: 'Ex.: 200',
+            hintText: t.sf.amount_example,
             suffixText: currency?.symbol,
             border: appInputBorder.copyWith(
               borderRadius: BorderRadius.only(

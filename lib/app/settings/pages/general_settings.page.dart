@@ -119,7 +119,7 @@ class _GeneralSettingsPageState extends State<GeneralSettingsPage> {
                             (result == AppLockAuthResult.noCredentials &&
                                 !value);
 
-                        if (!allowed) throw Exception('Authentication failed');
+                        if (!allowed) throw Exception(t.sf.lock_fail);
 
                         await AppLockService.instance.setEnabled(value);
                       },

@@ -62,7 +62,7 @@ class _EditProfileModalState extends State<EditProfileModal> {
             child: TextFormField(
               controller: _nameController,
               maxLength: 20,
-              decoration: const InputDecoration(labelText: 'User name *'),
+              decoration: InputDecoration(labelText: '${t.sf.profile_name} *'),
               validator: (value) => fieldValidator(value, isRequired: true),
               autovalidateMode: AutovalidateMode.onUserInteraction,
               textInputAction: TextInputAction.done,

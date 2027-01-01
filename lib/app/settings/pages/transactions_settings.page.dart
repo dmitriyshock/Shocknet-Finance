@@ -60,9 +60,9 @@ class TransactionsSettingsPage extends StatelessWidget {
                                 ),
                                 decoration: BoxDecoration(
                                   border: Border.all(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.outline,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outline,
                                   ),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -83,7 +83,7 @@ class TransactionsSettingsPage extends StatelessWidget {
                                     if (account == null) {
                                       return Center(
                                         child: Text(
-                                          "Create an account first to see the transaction tile preview here",
+                                          t.sf.transaction_preview_hint,
                                         ),
                                       );
                                     }
@@ -96,7 +96,7 @@ class TransactionsSettingsPage extends StatelessWidget {
                                       transaction: MoneyTransaction(
                                         id: "t1",
                                         title: "McDonald's",
-                                        notes: "Burger and fries",
+                                        notes: t.sf.preview_meal,
                                         category: category,
                                         date: DateTime.now(),
                                         value: -100,

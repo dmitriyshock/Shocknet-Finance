@@ -238,7 +238,7 @@ class _CurrencyManagerPageState extends State<CurrencyManagerPage> {
                           ),
                           title: Text(
                             userCurrency == null
-                                ? 'PLA - Placeholder'
+                                ? t.currencies.select_a_currency
                                 : ('${userCurrency.name} - ${userCurrency.code}'),
                           ),
                           subtitle: Text(
@@ -391,9 +391,8 @@ class _CurrencyManagerPageState extends State<CurrencyManagerPage> {
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primary.withOpacity(0.125),
+                            color: Theme.of(context).colorScheme.primary
+                                .withOpacity(0.125),
                             borderRadius: BorderRadius.circular(100),
                           ),
                           alignment: Alignment.center,

@@ -15,7 +15,6 @@ import 'package:monekin/core/extensions/date.extensions.dart';
 import 'package:monekin/core/models/account/account.dart';
 import 'package:monekin/core/models/asset/holding.dart';
 import 'package:monekin/core/models/currency/currency.dart';
-import 'package:monekin/core/models/currency/currency_type.enum.dart';
 import 'package:monekin/core/models/date-utils/date_period.dart';
 import 'package:monekin/core/models/date-utils/date_period_state.dart';
 import 'package:monekin/core/models/exchange-rate/exchange_rate.dart';
@@ -635,11 +634,7 @@ class _ExchangeRateDetailsPageState extends State<ExchangeRateDetailsPage> {
     final t = Translations.of(context);
     final color = Theme.of(context).colorScheme.primary;
 
-    final label = switch (_currency.currencyType) {
-      CurrencyType.fiat => t.currencies.types.fiat,
-      CurrencyType.crypto => t.currencies.types.crypto,
-      CurrencyType.custom => t.currencies.types.other,
-    };
+    final label = _currency.currencyType.localizedName(t);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -945,9 +940,9 @@ class _ExchangeRateDetailsPageState extends State<ExchangeRateDetailsPage> {
           body: Column(
             children: List.generate(
               4,
-              (_) => const ListTile(
-                title: Text('Placeholder date'),
-                trailing: Text('0,0000'),
+              (_) => ListTile(
+                title: Text(t.sf.date),
+                trailing: const Text('0,0000'),
               ),
             ),
           ),
@@ -996,11 +991,11 @@ class _ExchangeRateDetailsPageState extends State<ExchangeRateDetailsPage> {
           body: Column(
             children: List.generate(
               3,
-              (_) => const ListTile(
-                leading: CircleAvatar(radius: 20),
-                title: Text('Placeholder account name'),
-                subtitle: Text('Account type'),
-                trailing: Text('0,00'),
+              (_) => ListTile(
+                leading: const CircleAvatar(radius: 20),
+                title: Text(t.account.form.name),
+                subtitle: Text(t.account.types.title),
+                trailing: const Text('0,00'),
               ),
             ),
           ),

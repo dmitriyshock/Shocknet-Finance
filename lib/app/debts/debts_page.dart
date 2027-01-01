@@ -126,7 +126,7 @@ class DebtsView extends StatelessWidget {
       builder: (context, snapshot) {
         final t = Translations.of(context);
         if (snapshot.hasError) {
-          return Center(child: Text('Error: ${snapshot.error}'));
+          return Center(child: Text(t.sf.debt_list_error));
         }
 
         if (!snapshot.hasData) {
@@ -208,10 +208,8 @@ class _SectionHeader extends StatelessWidget {
           ),
           Text(
             direction.title(context),
-            style: Theme.of(context).textTheme.titleSmall!.copyWith(
-              color: color,
-              fontWeight: FontWeight.bold,
-            ),
+            style: Theme.of(context).textTheme.titleSmall!
+                .copyWith(color: color, fontWeight: FontWeight.bold),
           ),
         ],
       ),

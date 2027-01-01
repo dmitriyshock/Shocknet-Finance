@@ -508,7 +508,7 @@ class _TransactionDetailsPageState extends State<TransactionDetailsPage> {
                             .isLargerOrEqualTo(BreakpointID.sm);
 
                         final infoCard = CardWithHeader(
-                          title: 'Info',
+                          title: t.sf.transaction_info,
                           body: LabelValueInfoTable(
                             items: [
                               LabelValueInfoItem(
@@ -934,7 +934,7 @@ class _LinkedDebtCard extends StatelessWidget {
         return TranslucentTransactionStatusCard(
           color: debtColor,
           icon: Debt.icon,
-          title: 'Linked Debt',
+          title: t.sf.linked_debt,
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

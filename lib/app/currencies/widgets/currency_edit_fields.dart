@@ -45,10 +45,10 @@ class CurrencyEditFieldsState extends State<CurrencyEditFields> {
         await showDynamicSelectorBottomSheet<CurrencyType, CurrencyType>(
           context,
           selectorWidget: DynamicSelectorModal(
-            title: 'Select Currency Type',
+            title: t.sf.select_currency_type,
             items: CurrencyType.values,
             selectedValue: _currencyType,
-            displayNameGetter: (type) => type.name.toUpperCase(),
+            displayNameGetter: (type) => type.localizedName(t),
             valueGetter: (type) => type,
             trailingIconGetter: (type) => type.icon,
           ),
@@ -139,7 +139,7 @@ class CurrencyEditFieldsState extends State<CurrencyEditFields> {
           message: t.currencies.details.type_locked_hint,
           child: ListTile(
             title: Text(t.currencies.types.display),
-            subtitle: Text(_currencyType.name.toUpperCase()),
+            subtitle: Text(_currencyType.localizedName(t)),
             enabled: !widget.isInFormMode,
             trailing: widget.currency.isDefault
                 ? Icon(

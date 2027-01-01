@@ -90,9 +90,7 @@ class _TransactionSelectorModalState extends State<TransactionSelectorModal> {
                   listPadding: EdgeInsets.only(
                     bottom: MediaQuery.of(context).padding.bottom + 20,
                   ),
-                  onEmptyList: const Center(
-                    child: Text('No transactions found'),
-                  ),
+                  onEmptyList: Center(child: Text(t.sf.no_matches)),
                   tileBuilder: (transaction) {
                     return TransactionListTile(
                       transaction: transaction,

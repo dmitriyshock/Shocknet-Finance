@@ -304,7 +304,7 @@ class _AssetFormPageState extends State<AssetFormPage> {
           controller: _purchaseValueController,
           decoration: InputDecoration(
             labelText: t.assets.form.purchase_value,
-            hintText: 'Ex.: 200',
+            hintText: t.sf.amount_example,
             suffixText: _currency?.symbol,
           ),
           keyboardType: TextInputType.number,

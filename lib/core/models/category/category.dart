@@ -1,5 +1,6 @@
 import 'package:monekin/core/database/app_db.dart';
 import 'package:monekin/core/models/transaction/transaction_type.enum.dart';
+import 'package:monekin/i18n/generated/translations.g.dart';
 
 import '../../services/supported_icon/supported_icon_service.dart';
 import '../supported-icon/supported_icon.dart';
@@ -98,7 +99,7 @@ class Category extends CategoryInDB {
     id: 'unknown-category',
     displayOrder: 1000,
     iconId: SupportedIconService.instance.defaultSupportedIcon.id,
-    name: 'Unknown Category',
+    name: t.categories.unknown,
     type: CategoryType.B,
     color: '737373',
   );

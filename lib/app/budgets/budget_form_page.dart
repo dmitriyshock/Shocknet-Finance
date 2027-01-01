@@ -23,6 +23,7 @@ import 'package:monekin/i18n/generated/translations.g.dart';
 import '../../core/models/account/account.dart';
 import '../../core/presentation/widgets/count_indicator.dart';
 import '../../core/presentation/widgets/form_fields/list_tile_field.dart';
+
 import 'package:monekin/core/presentation/styles/button_styles.dart';
 
 import '../../core/presentation/widgets/persistent_footer_button.dart';
@@ -201,7 +202,7 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
                 controller: valueController,
                 decoration: InputDecoration(
                   labelText: '${t.budgets.form.value} *',
-                  hintText: 'Ex.: 200',
+                  hintText: t.sf.amount_example,
                   suffix: StreamBuilder(
                     stream: CurrencyService.instance
                         .ensureAndGetPreferredCurrency(),

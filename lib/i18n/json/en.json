@@ -2475,6 +2475,24 @@
     "line_check": "Check the item amount",
     "line_calculation": "Quantity × unit price after discount is {{amount}}. Check the printed amount.",
     "line_conflict": "The price, quantity and discount disagree with the item amount. If you confirm, the recorded amount will be used.",
-    "line_discount_high": "The discount exceeds the cost before discount. Check all three fields."
+    "line_discount_high": "The discount exceeds the cost before discount. Check all three fields.",
+    "invalid_number": "Enter a valid number",
+    "invalid_integer": "Enter a whole number",
+    "amount_example": "For example, 200.50",
+    "category_example": "For example, groceries",
+    "subcategory_example": "For example, dairy",
+    "transaction_preview_hint": "Add an account to preview a transaction.",
+    "preview_meal": "Burger and fries",
+    "select_currency_type": "Choose the currency type",
+    "linked_debt": "Linked debt",
+    "transaction_info": "Details",
+    "profile_name": "Profile name",
+    "profile": "Profile",
+    "notification_denied": "Allow notifications in Android settings.",
+    "debt_list_error": "Could not load debts. Try again.",
+    "no_matches": "No transactions found",
+    "balance_precision": "Use at most {{n}} decimal places.",
+    "balance_whole": "Use whole units for this currency.",
+    "balance_changed": "The balance changed while you were editing. Check the current balance and try again."
   }
 }

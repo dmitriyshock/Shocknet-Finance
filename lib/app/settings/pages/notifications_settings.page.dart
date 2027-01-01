@@ -72,7 +72,7 @@ class _NotificationsSettingsPageState extends State<NotificationsSettingsPage> {
           await _refreshPermission();
 
           // Restores the switch to its previous value
-          throw Exception('Notifications permission denied');
+          throw Exception(t.sf.notification_denied);
         }
 
         await UserSettingService.instance.setItem(

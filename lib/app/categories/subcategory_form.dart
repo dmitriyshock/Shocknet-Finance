@@ -105,7 +105,7 @@ class _SubcategoryFormDialogState extends State<SubcategoryFormDialog> {
                 },
                 decoration: InputDecoration(
                   labelText: '${t.categories.name} *',
-                  hintText: 'Ex.: My account',
+                  hintText: t.sf.subcategory_example,
                 ),
                 validator: (value) => fieldValidator(value, isRequired: true),
                 autovalidateMode: AutovalidateMode.onUserInteraction,
