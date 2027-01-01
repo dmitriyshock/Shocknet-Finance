@@ -86,7 +86,7 @@ class DocumentInput {
     return DocumentKind.text;
   }
 
-  String decode() {
+  String decode({bool markControls = false}) {
     if (kind != DocumentKind.text || bytes.length > 6000000) {
       throw const FormatException('document');
     }
@@ -124,7 +124,7 @@ class DocumentInput {
         text.contains('\ufffd')) {
       throw const FormatException('text');
     }
-    return cleanText(text);
+    return cleanText(text, markControls: markControls);
   }
 }
 

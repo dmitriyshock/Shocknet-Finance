@@ -45,7 +45,8 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
   bool get isEditMode => widget.budgetToEdit != null;
 
   TextEditingController valueController = TextEditingController();
-  double? get valueToNumber => double.tryParse(valueController.text);
+  double? get valueToNumber =>
+      readFormNumber(valueController.text, decimalPlaces: 2);
 
   TextEditingController nameController = TextEditingController();
 
@@ -57,7 +58,7 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
   DateTime startDate = DateTime.now();
   DateTime? endDate;
 
-  submitForm() {
+  void submitForm() {
     final t = Translations.of(context);
 
     if (valueToNumber! < 0) {
@@ -123,9 +124,9 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
     }
   }
 
-  fillForm(Budget budget) async {
+  Future<void> fillForm(Budget budget) async {
     nameController.text = budget.name;
-    valueController.text = budget.limitAmount.abs().toString();
+    valueController.text = formDecimalText(budget.limitAmount.abs());
 
     if (budget.intervalPeriod == null) {
       startDate = budget.startDate!;
@@ -153,6 +154,13 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
     intervalPeriod = budget.intervalPeriod;
 
     setState(() {});
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    valueController.dispose();
+    super.dispose();
   }
 
   @override
@@ -211,12 +219,15 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
                     },
                   ),
                 ),
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: (value) {
                   final defaultNumberValidatorResult = fieldValidator(
                     value,
                     isRequired: true,
                     validator: ValidatorType.double,
+                    decimalPlaces: 2,
                   );
 
                   if (defaultNumberValidatorResult != null) {
@@ -236,7 +247,7 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
                 },
               ),
               DropdownButtonFormField(
-                value: intervalPeriod,
+                initialValue: intervalPeriod,
                 decoration: InputDecoration(
                   labelText: '${t.general.time.periodicity.display} *',
                 ),

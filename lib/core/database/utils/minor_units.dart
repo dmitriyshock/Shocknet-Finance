@@ -21,17 +21,31 @@ abstract final class MinorUnits {
     return scales[digits];
   }
 
-  static int parse(String source, {int digits = 2, bool round = false}) {
+  /// Do not join pieces of malformed amounts. Spaces in pasted numbers
+  /// are only allowed between complete thousands groups or after the sign.
+  static final _group = RegExp(r'[ \u00a0\u2007\u202f]');
+  static final _numeric = RegExp(
+    r'^[+-]?(?:\d+|\d{1,3}(?:[ \u00a0\u2007\u202f]\d{3})+)(?:[.,]\d+)?$',
+  );
+  static final _rub = RegExp(
+    r'(?:₽|руб\.?|р\.?|RUB|RUR)$',
+    caseSensitive: false,
+  );
+
+  static String normalizedNumber(String source, {bool rubles = false}) {
     if (source.length > 100) throw const FormatException('length');
-    final normalized = source
-        .trim()
-        .replaceAll(RegExp(r'[\s\u00a0\u202f]'), '')
-        .replaceFirst(
-          RegExp(r'(?:₽|руб\.?|р\.?|RUB)$', caseSensitive: false),
-          '',
-        )
-        .replaceAll('−', '-')
-        .replaceAll(',', '.');
+    var text = source.trim().replaceAll('−', '-');
+    if (rubles) text = text.replaceFirst(_rub, '').trimRight();
+    text = text.replaceFirstMapped(
+      RegExp(r'^([+-])[ \u00a0\u2007\u202f]+'),
+      (match) => match[1]!,
+    );
+    if (!_numeric.hasMatch(text)) throw const FormatException('amount');
+    return text.replaceAll(_group, '').replaceAll(',', '.');
+  }
+
+  static int parse(String source, {int digits = 2, bool round = false}) {
+    final normalized = normalizedNumber(source, rubles: true);
     final match = RegExp(r'^([+-]?)(\d{1,16})(?:\.(\d{1,16}))?$')
         .firstMatch(normalized);
     if (match == null) throw const FormatException('amount');

@@ -8,12 +8,12 @@ import 'package:monekin/core/models/imports/draft.dart';
 part 'receipt_blocks.dart';
 part 'receipt_columns.dart';
 
-String cleanText(String value) => value
+String cleanText(String value, {bool markControls = false}) => value
     .replaceAll(
       RegExp(
         r'[\x00-\x08\x0B\x0C\x0E-\x1F\u200B-\u200F\u202A-\u202E\u2066-\u2069\ufeff]',
       ),
-      '',
+      markControls ? '\ufffd' : '',
     )
     .replaceAll(RegExp(r'[\u00A0\u202F]'), ' ')
     .replaceAll('\r\n', '\n')

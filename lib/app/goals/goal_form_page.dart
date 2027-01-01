@@ -44,11 +44,12 @@ class _GoalFormPageState extends State<GoalFormPage> {
   TextEditingController nameController = TextEditingController();
 
   TextEditingController amountController = TextEditingController();
-  double? get amountToNumber => double.tryParse(amountController.text);
+  double? get amountToNumber =>
+      readFormNumber(amountController.text, decimalPlaces: 2);
 
   TextEditingController initialAmountController = TextEditingController();
   double? get initialAmountToNumber =>
-      double.tryParse(initialAmountController.text);
+      readFormNumber(initialAmountController.text, decimalPlaces: 2);
 
   GoalType goalType = GoalType.income;
 
@@ -64,14 +65,14 @@ class _GoalFormPageState extends State<GoalFormPage> {
     if (isEditMode) {
       fillForm(widget.goalToEdit!);
     } else {
-      initialAmountController.text = "0";
+      initialAmountController.text = '0';
     }
   }
 
-  fillForm(Goal goal) async {
+  Future<void> fillForm(Goal goal) async {
     nameController.text = goal.name;
-    amountController.text = goal.amount.toString();
-    initialAmountController.text = goal.initialAmount.toString();
+    amountController.text = formDecimalText(goal.amount);
+    initialAmountController.text = formDecimalText(goal.initialAmount);
     goalType = goal.type;
     startDate = goal.startDate;
     endDate = goal.endDate;
@@ -143,6 +144,14 @@ class _GoalFormPageState extends State<GoalFormPage> {
   }
 
   @override
+  void dispose() {
+    nameController.dispose();
+    initialAmountController.dispose();
+    amountController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = Translations.of(context);
 
@@ -194,6 +203,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
                         value,
                         isRequired: true,
                         validator: ValidatorType.double,
+                        decimalPlaces: 2,
                       ),
                     ),
                   ),
@@ -212,6 +222,7 @@ class _GoalFormPageState extends State<GoalFormPage> {
                         value,
                         isRequired: false,
                         validator: ValidatorType.double,
+                        decimalPlaces: 2,
                       ),
                     ),
                   ),

@@ -57,15 +57,15 @@ class AmountAndCurrencyFormField extends StatelessWidget {
                 bottomRight: inputBorderRadius,
               ),
             ),
-            // Disable the error text by setting empty error style
-            errorStyle: const TextStyle(height: 0, fontSize: 0),
+            errorMaxLines: 3,
           ),
-          keyboardType: TextInputType.number,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           enabled: enabled,
           inputFormatters: decimalDigitFormatter(currency?.decimalPlaces ?? 2),
           validator: (value) => fieldValidator(
             value,
             validator: ValidatorType.double,
+            decimalPlaces: currency?.decimalPlaces ?? 2,
             isRequired: isRequired,
           ),
           autovalidateMode: AutovalidateMode.onUserInteraction,

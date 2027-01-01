@@ -219,12 +219,9 @@ class NumberBox extends StatelessWidget {
       signed: signed,
     ),
     textInputAction: TextInputAction.next,
-    inputFormatters: [
-      FilteringTextInputFormatter.allow(
-        RegExp(signed ? r'[\d−.,\s-]' : r'[\d.,\s]'),
-      ),
-      LengthLimitingTextInputFormatter(22),
-    ],
+    // Keep an invalid paste visible. Stripping symbols can silently turn
+    // "12*20" into a different amount, or a negative number into a debit.
+    // The form validates the unmodified value with MinorUnits.parse.
     style: big ? context.heading.copyWith(fontSize: 31) : null,
     decoration: fieldDecoration(context, label, suffix: money ? '₽' : null),
   );

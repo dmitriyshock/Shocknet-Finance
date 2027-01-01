@@ -209,14 +209,25 @@ bool mapped(ColumnMap map) =>
         map.containsKey(BankColumn.credit));
 
 int statementAmount(String value, {bool minor = false}) {
-  var s = cleanText(value)
-      .replaceAll(RegExp(r'[\s\u2007]'), '')
-      .replaceAll(RegExp(r'[–—−]'), '-');
+  if (value.length > 100 ||
+      value.contains(
+        RegExp(r'[\x00-\x1F\u200B-\u200F\u202A-\u202E\u2066-\u2069\ufeff]'),
+      )) {
+    throw const FormatException('amount');
+  }
+  var s = value.trim().replaceAll(RegExp(r'[–—−]'), '-');
   if (s.startsWith('(') && s.endsWith(')')) {
     s = '-${s.substring(1, s.length - 1)}';
   }
   if (s.endsWith('-')) s = '-${s.substring(0, s.length - 1)}';
-  s = s.replaceFirst(RegExp(r'^(руб\.?|RUB|RUR|₽)', caseSensitive: false), '');
+  s = s
+      .replaceFirst(RegExp(r'^(руб\.?|RUB|RUR|₽)', caseSensitive: false), '')
+      .trim()
+      .replaceFirstMapped(RegExp(r'^([+-])\s+'), (m) => m[1]!)
+      .replaceFirst(
+        RegExp(r'\s*(?:руб\.?|₽|RUB|RUR)$', caseSensitive: false),
+        '',
+      );
   if (s.contains(',') && s.contains('.')) {
     if (RegExp(
       r'^[+-]?\d{1,3}(,\d{3})+\.\d{1,2}(?:руб\.?|₽|RUB)?$',
@@ -309,7 +320,14 @@ class StatementTable {
       final values = sheet.rows[row];
       String col(BankColumn key) {
         final at = map[key];
-        return at == null || at >= values.length ? '' : cleanText(values[at]);
+        if (at == null || at >= values.length) return '';
+        return switch (key) {
+          BankColumn.amount ||
+          BankColumn.amountMinor ||
+          BankColumn.debit ||
+          BankColumn.credit => values[at].trim(),
+          _ => cleanText(values[at]),
+        };
       }
 
       try {
@@ -513,7 +531,8 @@ class BankReader {
       return [_BankPdf.read(cleanText(pdfText), hash)];
     }
     if (input.kind != DocumentKind.text) throw const FormatException('bank');
-    String text = input.decode().trim();
+    // A stripped control between digits would silently change an amount.
+    String text = input.decode(markControls: true).trim();
     if (text.startsWith('{') || text.startsWith('[')) {
       return [_json(text, hash)];
     }

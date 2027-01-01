@@ -133,7 +133,7 @@ class _SecurityPriceFormDialogState extends State<SecurityPriceFormDialog> {
   void _onSubmit() {
     if (!_formKey.currentState!.validate()) return;
 
-    final price = double.tryParse(_priceController.text);
+    final price = readFormNumber(_priceController.text);
     if (price == null) return;
 
     RouteUtils.popRoute(

@@ -67,7 +67,7 @@ class _ValuationFormDialogState extends State<ValuationFormDialog> {
   void _onSubmit() {
     if (!_formKey.currentState!.validate()) return;
 
-    final value = double.tryParse(_valueController.text);
+    final value = readFormNumber(_valueController.text);
     if (value == null) return;
 
     final result = assetValuationRow(
