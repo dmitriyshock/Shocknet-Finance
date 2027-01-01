@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && (inputs.target == 'v1.0.0' && '["smoke"]' || inputs.target == 'v1.0.1' && '["smoke","documents","backup"]' || inputs.target == 'v1.0.2' && '["smoke","documents","backup","export","statement","voice","analytics","ledger"]' || '["smoke","documents","backup","export","statement","voice","analytics","ledger","shares"]') || inputs.suite == 'reports' && '["export","statement","voice","analytics"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && (inputs.target == 'v1.0.0' && '["smoke"]' || inputs.target == 'v1.0.1' && '["smoke","documents","backup"]' || inputs.target == 'v1.0.2' && '["smoke","documents","backup","export","statement","voice","analytics","ledger"]' || inputs.target == 'v1.0.3' && '["smoke","documents","backup","export","statement","voice","analytics","ledger","shares"]' || '["smoke","documents","backup","export","statement","voice","analytics","ledger","shares","bank-pdf"]') || inputs.suite == 'reports' && '["export","statement","voice","analytics"]' || format('["{0}"]', inputs.suite)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

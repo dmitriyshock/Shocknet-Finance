@@ -85,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.suite && inputs.suite != 'all' && format('["{0}"]', inputs.suite) || '["smoke","documents","backup","export","statement","voice","analytics","ledger","shares"]') }}
+        suite: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.suite && inputs.suite != 'all' && format('["{0}"]', inputs.suite) || '["smoke","documents","backup","export","statement","voice","analytics","ledger","shares","bank-pdf"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     permissions:

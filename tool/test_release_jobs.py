@@ -24,9 +24,9 @@ class ReleaseGateTest(unittest.TestCase):
 
     def test_release_requires_all_devices_in_its_matrix(self):
         names = ["smoke", "documents", "backup", "export", "statement",
-                 "voice", "analytics", "ledger", "shares"]
+                 "voice", "analytics", "ledger", "shares", "bank-pdf"]
         for tag, count in (("v1.0.0", 0), ("v1.0.1", 3), ("v1.0.2", 8),
-                           ("v1.0.3", 9), ("v2.0.0", 9)):
+                           ("v1.0.3", 9), ("v1.0.4", 10), ("v2.0.0", 10)):
             with self.subTest(tag=tag):
                 jobs = ["verify"] + ([f"device ({name})" for name in names[:count]]
                                      if count else ["device"])
