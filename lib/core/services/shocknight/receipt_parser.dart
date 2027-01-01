@@ -447,6 +447,20 @@ class ReceiptParser {
       final child = input[key];
       if (child is Map) input = child;
     }
+    String? identifier(List<String> aliases, {bool decimal = false}) {
+      String? first;
+      for (final name in aliases) {
+        final next = _field(input[name]);
+        if (next == null) continue;
+        if (first != null &&
+            !(decimal ? sameFiscalNumber(first, next) : first == next)) {
+          throw const FormatException('multiple_receipts');
+        }
+        first ??= next;
+      }
+      return first;
+    }
+
     final total = _minor(input['totalSum']);
     final received = documentDate(input['dateTime']);
     final op = input['operationType'];
@@ -510,11 +524,13 @@ class ReceiptParser {
         3 => FlowKind.income,
         _ => FlowKind.expense,
       },
-      fn: _field(input['fiscalDriveNumber'] ?? input['fn']),
-      fd: _field(input['fiscalDocumentNumber'] ?? input['fd']),
-      fp: _field(
-        input['fiscalSign'] ?? input['fiscalDocumentSign'] ?? input['fp'],
-      ),
+      fn: identifier(const ['fiscalDriveNumber', 'fn']),
+      fd: identifier(const ['fiscalDocumentNumber', 'fd'], decimal: true),
+      fp: identifier(const [
+        'fiscalSign',
+        'fiscalDocumentSign',
+        'fp',
+      ], decimal: true),
       inn: _field(input['userInn']),
       source: source,
       items: lines,
@@ -523,6 +539,9 @@ class ReceiptParser {
       needsReview:
           merchant == null ||
           !{1, 2}.contains(op) ||
+          lines.any((e) => e.inconsistentPrice) ||
+          (input['electronically'] != null &&
+              _minor(input['electronically']) != card) ||
           (cash > 0 && card > 0) ||
           (cash + card > 0 && cash + card != total),
     );
@@ -960,16 +979,7 @@ class ReceiptParser {
         }
       }
       if (items.length >= 1000) throw const FormatException('items');
-      if (product.quantityMicros != null && product.priceMinor != null) {
-        final expected = MinorUnits.ratio(
-          product.priceMinor!,
-          product.quantityMicros!,
-          1000000,
-        );
-        if ((expected - product.discountMinor - product.totalMinor).abs() > 1) {
-          uncertain = true;
-        }
-      }
+      if (product.inconsistentPrice) uncertain = true;
       items.add(product);
     }
     final reliable = fn != null && fd != null && fp != null;

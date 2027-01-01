@@ -30,6 +30,19 @@ Future<FinanceDraft?> editDraft(
   ),
 );
 
+Future<bool> _confirmAmounts(BuildContext context, FinanceDraft draft) =>
+    confirmAction(
+      context,
+      t.sf.review,
+      [
+        if (draft.ambiguousTotal)
+          t.sf.difference_warning(
+            amount: MinorUnits.rub(draft.discrepancy.abs()),
+          ),
+        if (draft.inconsistentItems) t.sf.line_conflict,
+      ].join('\n\n'),
+    );
+
 Future<ImportResult?> approveDraft(
   BuildContext context,
   AppDB db,
@@ -40,12 +53,8 @@ Future<ImportResult?> approveDraft(
   var action = ImportAction.automatic;
   String? target;
   draft.validate(confirmed: true);
-  if (draft.ambiguousTotal) {
-    final ok = await confirmAction(
-      context,
-      t.sf.review,
-      t.sf.difference_warning(amount: MinorUnits.rub(draft.discrepancy.abs())),
-    );
+  if (draft.requiresAmountCheck) {
+    final ok = await _confirmAmounts(context, draft);
     if (!ok || !context.mounted) return null;
   }
   final check = await ledger.dedup.check(
@@ -148,14 +157,7 @@ Future<bool> enterPayment(
     );
     if (value == null || !context.mounted) return false;
     if (tx != null) {
-      if (value.ambiguousTotal &&
-          !await confirmAction(
-            context,
-            t.sf.review,
-            t.sf.difference_warning(
-              amount: MinorUnits.rub(value.discrepancy.abs()),
-            ),
-          )) {
+      if (value.requiresAmountCheck && !await _confirmAmounts(context, value)) {
         return false;
       }
       await LedgerService(db).updatePayment(tx, value, expected: initial);
@@ -856,9 +858,17 @@ class _EntryEditorState extends State<EntryEditor> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
-                            cats[item.categoryId]?.name ?? t.sf.uncategorized,
-                          ),
+                          subtitle: item.inconsistentPrice
+                              ? Text(
+                                  t.sf.line_check,
+                                  style: context.caption.copyWith(
+                                    color: context.tones.error,
+                                  ),
+                                )
+                              : Text(
+                                  cats[item.categoryId]?.name ??
+                                      t.sf.uncategorized,
+                                ),
                           onTap: () => _editLine(i),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -990,26 +1000,48 @@ class _LineEditorState extends State<LineEditor> {
     super.dispose();
   }
 
+  LineItem _input() => LineItem(
+    name: name.text.trim(),
+    totalMinor: MinorUnits.parse(total.text),
+    normalizedName: name.text == widget.line?.name
+        ? widget.line?.normalizedName
+        : null,
+    priceMinor: price.text.trim().isEmpty ? null : MinorUnits.parse(price.text),
+    quantityMicros: qty.text.trim().isEmpty
+        ? null
+        : MinorUnits.parse(qty.text, digits: 6),
+    unit: unit.text.trim().isEmpty ? null : unit.text.trim(),
+    discountMinor: discount.text.trim().isEmpty
+        ? 0
+        : MinorUnits.parse(discount.text),
+    categoryId: categoryId,
+  );
+
+  Widget _itemCheck(BuildContext context) {
+    try {
+      final item = _input();
+      if (!item.inconsistentPrice) return const SizedBox.shrink();
+      final expected = item.expectedMinor;
+      final hint = expected == null
+          ? t.sf.invalid
+          : expected < 0
+          ? t.sf.line_discount_high
+          : t.sf.line_calculation(amount: MinorUnits.rub(expected));
+      return Semantics(
+        liveRegion: true,
+        child: Text(
+          hint,
+          style: context.caption.copyWith(color: context.tones.error),
+        ),
+      );
+    } on FormatException {
+      return const SizedBox.shrink();
+    }
+  }
+
   void submit() {
     try {
-      final item = LineItem(
-        name: name.text.trim(),
-        totalMinor: MinorUnits.parse(total.text),
-        normalizedName: name.text == widget.line?.name
-            ? widget.line?.normalizedName
-            : null,
-        priceMinor: price.text.trim().isEmpty
-            ? null
-            : MinorUnits.parse(price.text),
-        quantityMicros: qty.text.trim().isEmpty
-            ? null
-            : MinorUnits.parse(qty.text, digits: 6),
-        unit: unit.text.trim().isEmpty ? null : unit.text.trim(),
-        discountMinor: discount.text.trim().isEmpty
-            ? 0
-            : MinorUnits.parse(discount.text),
-        categoryId: categoryId,
-      );
+      final item = _input();
       item.validate();
       Navigator.pop(context, item);
     } catch (_) {
@@ -1050,6 +1082,10 @@ class _LineEditorState extends State<LineEditor> {
           ],
         ),
         NumberBox(total, t.sf.total),
+        ListenableBuilder(
+          listenable: Listenable.merge([price, qty, discount, total]),
+          builder: (context, _) => _itemCheck(context),
+        ),
         SettingRow(
           categoryIcon(categoryId),
           widget.categories[categoryId]?.name ?? t.sf.category,

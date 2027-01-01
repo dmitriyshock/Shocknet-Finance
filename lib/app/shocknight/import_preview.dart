@@ -91,11 +91,11 @@ class _ImportPreviewState extends State<ImportPreview> {
             !d.hasReceipt &&
             d.accountId != null &&
             d.kind != FlowKind.transfer &&
-            !d.ambiguousTotal,
+            !d.requiresAmountCheck,
       );
   late final selected = <int>{
     for (final (i, d) in drafts.indexed)
-      if (valid(d) && (!d.needsReview || voice) && !d.ambiguousTotal) i,
+      if (valid(d) && (!d.needsReview || voice) && !d.requiresAmountCheck) i,
   };
   Map<String, CategoryInfo> categories = {};
   Map<String, String> accounts = {};
@@ -158,7 +158,7 @@ class _ImportPreviewState extends State<ImportPreview> {
         if (selected.contains(i)) drafts[i],
     ];
     final mismatched = items
-        .where((d) => d.ambiguousTotal || d.needsReview)
+        .where((d) => d.requiresAmountCheck || d.needsReview)
         .length;
     if (voice || mismatched > 0) {
       final totals = <String>[];
@@ -180,11 +180,12 @@ class _ImportPreviewState extends State<ImportPreview> {
         ...totals,
         if (!voice) t.sf.review_count(n: mismatched),
         '',
+        if (items.any((d) => d.inconsistentItems)) t.sf.line_conflict,
         voice ? t.sf.speech_check : t.sf.uncertain,
       ].join('\n');
       if (!await confirmAction(
         context,
-        items.any((d) => d.ambiguousTotal)
+        items.any((d) => d.requiresAmountCheck)
             ? t.sf.check_total
             : t.sf.review_import,
         message,
@@ -235,7 +236,7 @@ class _ImportPreviewState extends State<ImportPreview> {
                         if (!voice &&
                             widget.warning == null &&
                             drafts.any(
-                              (d) => d.needsReview || d.ambiguousTotal,
+                              (d) => d.needsReview || d.requiresAmountCheck,
                             ))
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
@@ -327,19 +328,21 @@ class _ImportPreviewState extends State<ImportPreview> {
                                 ].join(' · '),
                                 style: ctx.caption,
                               ),
-                              if (!ok || d.ambiguousTotal || d.needsReview)
+                              if (!ok || d.requiresAmountCheck || d.needsReview)
                                 Text(
                                   !ok
                                       ? (d.kind == FlowKind.transfer
                                             ? t.sf.select_destination
                                             : t.sf.invalid)
+                                      : d.inconsistentItems
+                                      ? t.sf.line_check
                                       : d.ambiguousTotal
                                       ? t.sf.check_total
                                       : d.source == DraftSource.voice
                                       ? t.sf.speech_edit
                                       : t.sf.uncertain,
                                   style: ctx.caption.copyWith(
-                                    color: ok && !d.ambiguousTotal
+                                    color: ok && !d.requiresAmountCheck
                                         ? ctx.tones.primary
                                         : ctx.tones.error,
                                   ),

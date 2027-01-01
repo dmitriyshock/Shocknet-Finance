@@ -187,13 +187,13 @@ class LedgerService {
     }
     // Even an exact match cannot give an unverified email authority
     // to attach a new file, message or fiscal claim to an existing payment.
-    if (!confirmed && (d.needsReview || d.ambiguousTotal)) {
-      return review(d.ambiguousTotal ? 'amount' : 'uncertain', check.tx);
+    if (!confirmed && (d.needsReview || d.requiresAmountCheck)) {
+      return review(d.requiresAmountCheck ? 'amount' : 'uncertain', check.tx);
     }
     if (check.type == MatchType.identical) {
       final tx = check.tx!;
       final upgraded =
-          !d.ambiguousTotal &&
+          !d.requiresAmountCheck &&
           await _enrich(tx, d, batch, confirmed, onlyMatching: true);
       await _claim(d, account, tx, batch);
       await _history(

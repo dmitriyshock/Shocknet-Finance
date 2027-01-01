@@ -60,6 +60,29 @@ class LineItem {
   final int totalMinor, discountMinor;
   final int? quantityMicros, priceMinor;
   String get normalized => normalizeName(normalizedName ?? name);
+
+  /// Derive a check value only. A receipt's printed line total always remains
+  /// the source of truth after an explicit user confirmation.
+  int? get expectedMinor {
+    final price = priceMinor, qty = quantityMicros;
+    if (price == null || qty == null) return null;
+    try {
+      final result = MinorUnits.ratio(price, qty, 1000000);
+      if (result > MinorUnits.max) return null;
+      return result - discountMinor;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  bool get inconsistentPrice {
+    if (priceMinor == null || quantityMicros == null) return false;
+    final expected = expectedMinor;
+    return expected == null ||
+        expected < 0 ||
+        (expected - totalMinor).abs() > 1;
+  }
+
   void validate() {
     if (name.trim().isEmpty ||
         name.length > 512 ||
@@ -153,6 +176,8 @@ class FinanceDraft {
   bool get ambiguousTotal =>
       discrepancy.abs() > 1 &&
       (discountMinor == 0 || discrepancy != discountMinor);
+  bool get inconsistentItems => items.any((i) => i.inconsistentPrice);
+  bool get requiresAmountCheck => ambiguousTotal || inconsistentItems;
   int get signedMinor => kind == FlowKind.expense ? -totalMinor : totalMinor;
 
   List<String> claims(String account) => [
@@ -211,7 +236,7 @@ class FinanceDraft {
     if (items.isNotEmpty && itemTotal == 0) {
       throw const FormatException('item_total');
     }
-    if (!confirmed && (ambiguousTotal || needsReview)) {
+    if (!confirmed && (requiresAmountCheck || needsReview)) {
       throw const FormatException('review');
     }
   }

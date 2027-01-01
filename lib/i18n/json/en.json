@@ -2471,6 +2471,10 @@
     "refund_unlinked": "Link removed",
     "different_seller": "Tax identifiers differ. Check the original seller before confirming.",
     "multiple_receipts": "Several receipts or conflicting fiscal details",
-    "separate_receipts": "Check the original and share each receipt separately. One fiscal number must identify a single purchase."
+    "separate_receipts": "Check the original and share each receipt separately. One fiscal number must identify a single purchase.",
+    "line_check": "Check the item amount",
+    "line_calculation": "Quantity × unit price after discount is {{amount}}. Check the printed amount.",
+    "line_conflict": "The price, quantity and discount disagree with the item amount. If you confirm, the recorded amount will be used.",
+    "line_discount_high": "The discount exceeds the cost before discount. Check all three fields."
   }
 }

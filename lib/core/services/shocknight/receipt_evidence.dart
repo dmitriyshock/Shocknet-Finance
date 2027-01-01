@@ -8,7 +8,8 @@ typedef _RowData = ({int? quantity, int? price, String? unit, int? discount});
 class ReceiptEvidence {
   static const maxParts = 9;
 
-  static bool _uncertain(FinanceDraft d) => d.needsReview || d.ambiguousTotal;
+  static bool _uncertain(FinanceDraft d) =>
+      d.needsReview || d.requiresAmountCheck;
 
   static int _rank(FinanceDraft d) =>
       (_uncertain(d) ? 0 : 16) +
