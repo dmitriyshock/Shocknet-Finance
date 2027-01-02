@@ -472,6 +472,9 @@ class GmailApi {
             }.contains(error.message)) {
           throw const FormatException('multiple_receipts');
         }
+        if (error is FormatException && error.message == 'hidden_number') {
+          conflict = true;
+        }
         // A MIME alternative may have no receipt at all.
         if (mime == 'application/pdf' || mime == 'application/json') {
           conflict = true;

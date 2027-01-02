@@ -756,6 +756,76 @@ void main() {
     };
   }
 
+  String productLetter(String header) =>
+      'Кассовый чек\n$header\n'
+      'Магнит на холодильник 45,00\nИтого: 45,00 ₽\n'
+      'ФН 1234567890123456 ФД 5041 ФП 0001079';
+
+  test('an authenticated letter uses the real seller and the fiscal time instead of the order', () async {
+    multipart([
+      productLetter(
+        'Дата заказа 20.12.2025 09:14\nПродавец:\nООО «Мой дом»\n'
+        'Дата расчёта: 21.12.25\nВремя: 12:31:52',
+      ),
+    ]);
+    final result = await sync.refresh(await configure());
+    expect((result.imported, result.review), (1, 0));
+    final saved = await db.select(db.transactions).getSingle();
+    expect(saved.date, DateTime(2025, 12, 21, 12, 31, 52));
+    expect(saved.valueMinor, -4500);
+    expect(
+      (await db.select(db.sfReceipts).getSingle()).merchant,
+      'ООО «Мой дом»',
+    );
+    expect(
+      (await db.select(db.sfItems).getSingle()).name,
+      'Магнит на холодильник',
+    );
+    final report = await AnalyticsService(db).report(
+      ReportWindow.forDate(DateTime(2025, 12, 20), WindowUnit.day),
+      now: DateTime(2025, 12, 22),
+    );
+    expect(report.expense, 0);
+  });
+
+  for (final (label, header) in [
+    ('a brand mentioned only in a product', 'Дата чека: 21.12.2025 12:31'),
+    (
+      'a delivery date with no payment date',
+      'Лента\nДата доставки: 21.12.2025 12:31',
+    ),
+    (
+      'conflicting fiscal timestamps',
+      'Лента\nДата чека: 21.12.2025 12:31\nДата расчёта: 21.12.2025 18:31',
+    ),
+    (
+      'hidden characters between digits',
+      'Лента\nДата чека: 21.12.2025 12:31\nФН 1234567890\u200b123456',
+    ),
+  ]) {
+    test('a trusted letter with $label stays in review', () async {
+      multipart([productLetter(header)]);
+      final result = await sync.refresh(await configure());
+      expect((result.imported, result.review), (0, 1));
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await db.select(db.sfReceipts).get(), isEmpty);
+      expect(await db.select(db.sfItems).get(), isEmpty);
+      expect((await db.select(db.sfImports).getSingle()).state, 'review');
+    });
+  }
+  test(
+    'a valid alternative cannot hide digits altered by markup in another part',
+    () async {
+      multipart([
+        summary(),
+        '<div>Кассовый чек</div><p>Лента</p><p>Дата: 21.12.2025 09:38</p><p>Итого: 12&#8203;5,00</p>',
+      ]);
+      final result = await sync.refresh(await configure());
+      expect((result.imported, result.review), (0, 1));
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect((await db.select(db.sfImports).getSingle()).state, 'review');
+    },
+  );
   test('a vertical OFD letter posts one transaction, exactly two goods and two category amounts', () async {
     multipart([verticalOFD]);
     final result = await sync.refresh(await configure());

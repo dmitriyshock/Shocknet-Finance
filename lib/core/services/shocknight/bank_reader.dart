@@ -528,7 +528,7 @@ class BankReader {
       ];
     }
     if (input.kind == DocumentKind.pdf && pdfText != null) {
-      return [_BankPdf.read(cleanText(pdfText), hash)];
+      return [_BankPdf.read(cleanDocument(pdfText), hash)];
     }
     if (input.kind != DocumentKind.text) throw const FormatException('bank');
     // A stripped control between digits would silently change an amount.

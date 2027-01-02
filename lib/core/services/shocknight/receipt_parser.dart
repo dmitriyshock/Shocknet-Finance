@@ -7,14 +7,24 @@ import 'package:monekin/core/models/imports/draft.dart';
 
 part 'receipt_blocks.dart';
 part 'receipt_columns.dart';
+part 'receipt_headers.dart';
+
+const _controlCode =
+    r'[\x00-\x08\x0B\x0C\x0E-\x1F\u200B-\u200F\u202A-\u202E\u2066-\u2069\ufeff]';
+final _controls = RegExp(_controlCode);
+final _splitDigits = RegExp(r'\d' + _controlCode + r'+\d');
+
+/// Reject hidden joins in financial documents before sanitizing their text.
+/// A removed formatting character must never turn two fragments into a charge.
+String cleanDocument(String value) {
+  if (_splitDigits.hasMatch(value)) {
+    throw const FormatException('hidden_number');
+  }
+  return cleanText(value);
+}
 
 String cleanText(String value, {bool markControls = false}) => value
-    .replaceAll(
-      RegExp(
-        r'[\x00-\x08\x0B\x0C\x0E-\x1F\u200B-\u200F\u202A-\u202E\u2066-\u2069\ufeff]',
-      ),
-      markControls ? '\ufffd' : '',
-    )
+    .replaceAll(_controls, markControls ? '\ufffd' : '')
     .replaceAll(RegExp(r'[\u00A0\u202F]'), ' ')
     .replaceAll('\r\n', '\n')
     .replaceAll('\r', '\n')
@@ -180,7 +190,7 @@ class ReceiptParser {
     }
 
     visit(root, 0);
-    return cleanText(out.toString())
+    return cleanDocument(out.toString())
         .split('\n')
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
@@ -201,7 +211,7 @@ class ReceiptParser {
         (scannedQr?.length ?? 0) > 2048) {
       throw const FormatException('limit');
     }
-    final raw = cleanText(value);
+    final raw = cleanDocument(value);
     if (raw.isEmpty && scannedQr == null) throw const FormatException('empty');
     final List<FinanceDraft> drafts;
     if (!ocr &&
@@ -648,55 +658,15 @@ class ReceiptParser {
     caseSensitive: false,
   );
 
-  /// Returns an exact merchant from a labeled field or a recognizable spelling.
-  /// Names are used for matching only. No line item is inferred from this list.
-  static String? merchantOf(String raw) {
-    final lines = raw.split('\n').take(28).toList();
-    for (final line in lines) {
-      final label = RegExp(
-        r'^(?:магазин|продавец|организация|торговая точка|наименование продавца|место расч[её]тов?)\s*[:=]\s*(.{2,240})$',
-        caseSensitive: false,
-      ).firstMatch(line.trim());
-      if (label != null) return _field(label[1]);
-    }
-    const aliases = {
-      'Пятёрочка': ['пятерочк', 'pyaterochka', 'pyaterochka ru'],
-      'Перекрёсток': ['перекресток', 'perekrestok'],
-      'Магнит': ['магнит', 'magnit'],
-      'Лента': ['лента', 'lenta'],
-      'Ozon': ['ozon', 'озон'],
-      'Яндекс Маркет': ['яндекс маркет', 'yandex market', 'market yandex'],
-      'Яндекс Еда': ['яндекс еда', 'yandex eats', 'еда яндекс'],
-      'Лукойл': ['лукойл', 'lukoil'],
-      'Газпромнефть': ['газпромнефть', 'azs gazprom'],
-      'Роснефть': ['роснефть', 'rosneft'],
-      'ВкусВилл': ['вкусвилл', 'vkusvill'],
-      'Самокат': ['самокат', 'samokat'],
-      'Wildberries': ['wildberries', 'вайлдберриз'],
-      'Додо Пицца': ['додо пицца', 'dodo pizza'],
-    };
-    for (final line in lines.take(12)) {
-      final key = ' ${normalizeName(line)} ';
-      for (final e in aliases.entries) {
-        if (e.value.any(
-          (s) =>
-              key.contains(' $s ') ||
-              (s == 'пятерочк' && key.contains(' пятерочк')),
-        )) {
-          return e.key;
-        }
-      }
-    }
-    for (final line in lines) {
-      if (RegExp(
-        r'^(?:ооо|ао|пао|ип|оао|зао|азс|кафе|ресторан|кофейня|пекарня|бар)\s+.{1,190}$',
-        caseSensitive: false,
-      ).hasMatch(line.trim())) {
-        return _field(line);
-      }
-    }
-    return null;
-  }
+  /// Exclude product lines and advertising from merchant detection.
+  static String? merchantOf(String raw) => _ReceiptHeaders.merchant(
+    raw
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .take(28)
+        .toList(),
+  );
 
   static LineItem? _product(
     String line,
@@ -870,7 +840,7 @@ class ReceiptParser {
     DateTime? received,
   }) {
     if (raw.length > maxText) throw const FormatException('limit');
-    final cleaned = cleanText(raw);
+    final cleaned = cleanDocument(raw);
     if ('\n'.allMatches(cleaned).take(20001).length > 20000) {
       throw const FormatException('limit');
     }
@@ -886,12 +856,9 @@ class ReceiptParser {
       throw const FormatException('limit');
     }
     final text = lines.join('\n');
-    final merchant = merchantOf(text);
-    final stamp = _date.firstMatch(_numericDates(text));
-    final date = stamp != null
-        ? documentDate('${stamp[1]}${stamp[2] == null ? '' : ' ${stamp[2]}'}')
-        : received;
-    if (date == null) throw const FormatException('date');
+    final merchant = _ReceiptHeaders.merchant(lines.take(28).toList());
+    final moment = _ReceiptHeaders.moment(lines, received);
+    final date = moment.date;
     final totals = <int>{};
     int discount = 0;
     int? last;
@@ -994,7 +961,7 @@ class ReceiptParser {
       source: source,
       receipt: true,
       kind: refund ? FlowKind.refund : FlowKind.expense,
-      dateOnly: stamp?[2] == null,
+      dateOnly: moment.dateOnly,
       discountMinor: discount,
       inn: inn,
       fn: fn,
@@ -1004,7 +971,7 @@ class ReceiptParser {
       items: items,
       needsReview:
           uncertain ||
-          stamp == null ||
+          moment.review ||
           merchant == null ||
           (!reliable && !checked) ||
           RegExp(

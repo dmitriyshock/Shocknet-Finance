@@ -124,7 +124,9 @@ class DocumentInput {
         text.contains('\ufffd')) {
       throw const FormatException('text');
     }
-    return cleanText(text, markControls: markControls);
+    return markControls
+        ? cleanText(text, markControls: true)
+        : cleanDocument(text);
   }
 }
 
@@ -185,7 +187,7 @@ class DeviceDocuments {
       'qrOnly': qrOnly,
     });
     if (response == null) throw const FormatException('document');
-    final text = cleanText(response['text'] as String);
+    final text = cleanDocument(response['text'] as String);
     final code = response['qr'] as String?;
     if ((qrOnly || text.isEmpty) && code == null) {
       throw const FormatException('qr');
